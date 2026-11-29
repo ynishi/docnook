@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1795960459771,
+  "book": "verification",
+  "id": "01a22795-d21a-711a-a3b9-7954b0818f1e",
+  "kind": "exempt",
+  "link": "verifies",
+  "reason": "Rule 6 is about running a tool on a document; no code derives a document, so no test can check it.",
+  "subject": "01a2276e-e6d5-76ef-a773-8ed774b86a83",
+  "v": 1
+}

@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1795960459691,
+  "book": "verification",
+  "id": "01a22795-d1c9-7595-ac34-0c4341734bee",
+  "kind": "exempt",
+  "link": "verifies",
+  "reason": "Rule 1 is about adding the same bytes twice; no code adds a document, so no test can check it.",
+  "subject": "01a2276e-bd29-737f-9895-4d19401dc825",
+  "v": 1
+}

@@ -54,7 +54,16 @@ remove the worktree once the branch is merged.
 ## Verification
 
 `just check` is the definition of green, and CI is where it runs. It formats,
-lints with warnings denied, tests, and runs `cargo deny`.
+lints with warnings denied, tests, builds the docs, runs `cargo deny`, and ends
+with the shelf step (`just shelf`): it fails on a hole in the declaration or in
+coverage, on a judgement that no longer holds, and on a document nobody has
+judged. The step needs `whyshelf`, which `just shelf-install` installs at the
+version the `Justfile` names, and `jq`.
+
+A change to `docnook::model`, to an item a rule of the model links to, or to
+the assertions of a pinned test needs the documents it affects judged again in
+the same pull request. A pinned test that is renamed needs the name in its
+verification updated.
 
 Report what was actually run; "I did not verify X" is a usable report, a green
 claim resting on a recipe nobody ran is not.
@@ -64,18 +73,35 @@ claim resting on a recipe nobody ran is not.
 The documentation is the rustdoc, and nothing else: there is no `docs/`
 directory, and a reader needs `cargo doc` and the code, no more. When two texts
 disagree the code wins, and after that the doc comment: a comment contradicting
-an issue is a finding about the issue. `just check` builds the docs with
-warnings denied, so a broken link fails it.
+an issue is a finding about the issue, and a requirement and the design
+disagreeing is a finding that decides which of the two is right. `just check`
+builds the docs with warnings denied, so a broken link fails it.
+
+The design lives in the rustdoc. `docnook::model` is the one place where the
+glossary and the rules of the model are stated. `shelf/` holds only what
+connects a need to that design: a requirement, a spec and a verification.
 
 What goes where:
 
 - **Crate doc** of the umbrella crate (`crates/docnook/src/lib.rs`, the one
-  users depend on): what the project is, a glossary of its words, one worked
-  example of use from start to end, a map of which crate and module holds which
-  topic, a diagram of the layers and of the dependencies between the crates,
-  and the sections Security (the trust boundary, what is read from the
-  environment), Compatibility (what a version promises) and Limitations (what
-  it does not do, and what is known not to work).
+  users depend on): what the project is, one worked example of use from start
+  to end, a map of which crate and module holds which topic, a diagram of the
+  layers and of the dependencies between the crates, and the sections Security
+  (the trust boundary, what is read from the environment), Compatibility (what
+  a version promises) and Limitations (what it does not do, and what is known
+  not to work).
+- **The model** (`docnook::model`, `crates/docnook/src/model.rs`, a module of
+  documentation only): the glossary, the diagram of the model, and its rules
+  with their owners.
+- **The shelf** (`shelf/`, declared in `.whyshelf/books.toml`):
+  - a requirement is a need in the user's words, and names no type, format or
+    mechanism;
+  - a spec names one rule of the model and pins it, without restating it. It
+    pins `docnook::model` and the items the text of its rule links to; when a
+    link to an item is added to a rule's text, the item is added to that
+    rule's spec;
+  - a verification names one test, which checks the rule as the rule states
+    it.
 - **Module doc** (`//!` at the top of each module): what the module is for, a
   diagram of the flow through it (the write path and the read path when they
   differ), the invariants it keeps, and what each of its errors means and how
@@ -104,7 +130,9 @@ Four rules for writing that prose.
 **State a rule once, where the thing it constrains is defined.** Everywhere
 else, link to that statement and write only what this site adds — why it is an
 instance of the rule, and what follows here. A second full statement is the copy
-nobody edits the day the rule moves.
+nobody edits the day the rule moves. For the rules of the model that place is
+`docnook::model`, and the doc of an item links to a rule there rather than
+restating it.
 
 **Do not write the state of the tree where nothing maintains it.** "Not yet",
 "neither has one", "the only caller" are true when written and go false in
@@ -172,8 +200,29 @@ what its issue asked, may everything in it be published
 are the comments beside the code still true. Say in the PR body who or what
 reviewed it, or that nobody did.
 
+Where the diff touches the shelf, ask also:
+
+- For any judgement other than approve (same, moved, exempt, deny, deprecate,
+  retire, revoke, withdraw): was its reason read?
+- For approvals with an expiry or made in bulk: was each document read?
+- Does the change add code that checks a rule whose spec is exempted? Then the
+  exemption is withdrawn and the verification added.
+- Is `exemption_unneeded` in the output of `whyshelf check` empty?
+- Does every spec pin `docnook::model`?
+
 Releases and publishes (crates, the repository's own settings) are performed by
 a human hand.
+
+### Judgements
+
+A judgement on a document of the shelf is written by a person who read the
+document, through `just shelf-judge`, with `WHYSHELF_ACTOR` set to that
+person's GitHub handle, which is published with the ledger; the recipe refuses
+to run without it. When an agent runs
+the command at a person's request, it adds `WHYSHELF_RAN_BY=agent`. An agent
+does not judge on its own. The ledger (`.whyshelf/ledger/`) is committed, and a
+reason written with a judgement is public text under
+[PUBLIC_DEVELOPMENT.md](PUBLIC_DEVELOPMENT.md).
 
 ## Pull requests
 

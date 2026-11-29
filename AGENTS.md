@@ -8,9 +8,14 @@
 - Security reports: [SECURITY.md](SECURITY.md)
 - Documentation lives in RustDoc only (`cargo doc`), with no `docs/`
   directory: concepts, design, flow diagrams, configuration and file formats,
-  command usage and known limits are in the crate and module docs. Code
+  command usage and known limits are in the crate and module docs, and the
+  glossary and the rules of the model are in `docnook::model`. Code
   documentation outranks stale issue text.
   [CONTRIBUTING.md](CONTRIBUTING.md#documentation) says what goes where.
+- `shelf/` holds requirements and the links between requirement, rule and
+  test, declared in `.whyshelf/books.toml`. An agent does not write a
+  judgement on its own; one is written by a person, through
+  `just shelf-judge`. [CONTRIBUTING.md](CONTRIBUTING.md#judgements) says how.
 - Never work on `main`; one branch per issue, cut from `origin/main` after a
   fetch. `just worktree-new <type> <slug>` from the main checkout does that and
   runs `just branch-check`.

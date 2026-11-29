@@ -1,0 +1,60 @@
+[[book]]
+name = "requirement"
+dir = "shelf/requirement"
+key = { prefix = "REQ" }
+description = "what docnook must do"
+
+[[book.field]]
+name = "title"
+type = "line"
+required = true
+
+[[book]]
+name = "spec"
+dir = "shelf/spec"
+key = { prefix = "SPEC" }
+description = "how the design meets a requirement"
+
+[[book.field]]
+name = "title"
+type = "line"
+required = true
+
+[[book.link]]
+name = "meets"
+target = "requirement"
+means = "depends"
+count = "at-least-one"
+cover = true
+
+[[book.link]]
+name = "rustdoc"
+target = "artifact"
+space = "rust-item"
+means = "depends"
+count = "at-least-one"
+
+[[book]]
+name = "verification"
+dir = "shelf/verification"
+key = { prefix = "V" }
+description = "the test that shows a spec holds"
+
+[[book.field]]
+name = "title"
+type = "line"
+required = true
+
+[[book.link]]
+name = "verifies"
+target = "spec"
+means = "depends"
+count = "at-least-one"
+cover = true
+
+[[book.link]]
+name = "tests"
+target = "artifact"
+space = "rust-test"
+means = "depends"
+count = "at-least-one"
