@@ -1,4 +1,4 @@
-//! A thin hosted store for source documents (PDFs, scans, captures) addressed by SHA-256, for coding agents over MCP
+//! A thin hosted store for reference material: any file, kept unchanged and addressed by SHA-256, for coding agents over MCP
 //!
 //! The umbrella crate: the one name users depend on, and the
 //! `docnook` command (`src/main.rs`, behind the default `cli`
@@ -10,13 +10,19 @@
 //!
 //! # Why it exists
 //!
-//! An agent that works from primary sources needs the sources themselves: the
-//! PDF of a specification, a scanned page, a capture of a web page that may be
-//! gone next year. Notes about a source are rewritten many times; the source
-//! is not. Keeping both in one store bends both: every mechanism that suits
-//! text being rewritten (versions, history, substring search, appending) is
-//! meaningless or costly for a file that never changes, and a store built for
-//! unchanging bytes has no use for any of them.
+//! An agent that works from primary sources needs the sources themselves, kept
+//! as they were: a specification, a paper, a screenshot, a scanned page, a
+//! data file someone published, a web page that may be gone next year. Any
+//! file can be such material. What makes it a document here is its role, not
+//! its format: it is kept for reference and never edited.
+//!
+//! Notes about a source are rewritten many times; the source is not. Keeping
+//! both in one store bends both: every mechanism that suits something being
+//! rewritten (versions, history, appending) is meaningless or costly for a
+//! file that never changes, and a store built for unchanging bytes has no use
+//! for any of them. The line is between what is rewritten and what is kept,
+//! not between text and binary: a text file kept as a source is a document
+//! too.
 //!
 //! Left as files in a directory, or as a bucket and a set of credentials
 //! configured on each machine, sources scatter and go stale without anyone
@@ -35,7 +41,10 @@
 //! # Glossary
 //!
 //! - **Document**: a sequence of bytes kept unchanged. Its identity is the
-//!   SHA-256 of those bytes, written `sha256:<64 hex digits>`.
+//!   SHA-256 of those bytes, written `sha256:<64 hex digits>`. Any file is
+//!   one: a PDF, an image, a plain-text or Markdown file, a saved web page,
+//!   a dataset, an archive. The word names what the file is kept for, not a
+//!   kind of file.
 //! - **Reference**: how anything outside names a document:
 //!   `doc:sha256:<64 hex digits>`.
 //! - **Record**: what is known about a document besides its bytes. It is the

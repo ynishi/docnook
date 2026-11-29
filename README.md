@@ -1,12 +1,15 @@
 # docnook
 
-A thin hosted store for source documents (PDFs, scans, captures) addressed by SHA-256, for coding agents over MCP
+A thin hosted store for reference material: any file, kept unchanged and addressed by SHA-256, for coding agents over MCP
 
-Notes get rewritten; the sources they are written from do not. docnook keeps
-the sources: each document is stored unchanged under the hash of its bytes, a
-write is proved by reading it back, and what is stored can be checked on
-demand against what should be there. Notes live elsewhere and point at a
-document as `doc:sha256:<hex>`.
+Notes get rewritten; the material they are written from does not. docnook is
+where that material is kept. A document here is any file worth keeping as it
+was: a PDF, an image or a scan, a text or Markdown file, a saved web page, a
+dataset, an archive. The format does not matter and is never interpreted. Each
+document is stored unchanged under the hash of its bytes, a write is proved by
+reading it back, and what is stored can be checked on demand against what
+should be there. Notes live elsewhere and point at a document as
+`doc:sha256:<hex>`.
 
 **Status: design.** The model is written down in the crate documentation
 (`cargo doc --open`, front page `docnook`); the implementation follows it.

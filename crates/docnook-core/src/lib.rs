@@ -1,4 +1,4 @@
-//! Core (SDK) of docnook: A thin hosted store for source documents (PDFs, scans, captures) addressed by SHA-256, for coding agents over MCP
+//! Core (SDK) of docnook: A thin hosted store for reference material: any file, kept unchanged and addressed by SHA-256, for coding agents over MCP
 //!
 //! The model and its rules are described in the umbrella crate `docnook`,
 //! whose doc is the design document. This crate holds the code.

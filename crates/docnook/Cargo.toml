@@ -1,6 +1,6 @@
 [package]
 name = "docnook"
-description = "A thin hosted store for source documents (PDFs, scans, captures) addressed by SHA-256, for coding agents over MCP"
+description = "A thin hosted store for reference material: any file, kept unchanged and addressed by SHA-256, for coding agents over MCP"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
