@@ -44,11 +44,15 @@
 //!   SHA-256 of those bytes, written `sha256:<64 hex digits>`. Any file is
 //!   one: a PDF, an image, a plain-text or Markdown file, a saved web page,
 //!   a dataset, an archive. The word names what the file is kept for, not a
-//!   kind of file.
+//!   kind of file. The digits are lowercase hex only.
 //! - **Reference**: how anything outside names a document:
-//!   `doc:sha256:<64 hex digits>`.
+//!   `doc:sha256:<64 hex digits>`. The text of a document has these two forms
+//!   and no other; text in one form is refused as the other.
 //! - **Record**: what is known about a document besides its bytes. It is the
-//!   result of reading that document's entries in order.
+//!   result of reading that document's entries in order. The links it shows
+//!   are the set that adding and removing in that order leaves, and facts
+//!   that disagree (two adds that state different sizes, an entry about
+//!   another document) appear in it as conflicts rather than being dropped.
 //! - **Entry**: one immutable, timestamped statement about a document. Nothing
 //!   is ever edited; a change is a new entry.
 //! - **Origin**: where a document came from. One of: fetched (a URL and the
@@ -87,7 +91,9 @@
 //!    Whatever is learned about a document goes into entries, outside the
 //!    bytes, so the hash keeps meaning what it meant.
 //! 3. The record is not stored. It is computed from the entries, so there is
-//!    no object that two writers could replace at the same time.
+//!    no object that two writers could replace at the same time. The order of
+//!    the entries is decided by a total order on the entries themselves, not
+//!    by the order in which they are read; it is defined in [`domain`].
 //! 4. A document can have several origins: the same file fetched from two
 //!    URLs is one document with two origin entries. The first is the one
 //!    shown when one is asked for.
@@ -105,7 +111,18 @@
 //!    (listings, reverse lookups) is rebuilt from the location and can be
 //!    thrown away; nothing exists only in an index.
 //! 9. An entry of a kind this version does not know is kept and passed on,
-//!    not dropped.
+//!    not dropped. A stored item that cannot be read at all is kept too: it
+//!    appears in the record with its bytes as stored. A record that has
+//!    either is partial, and says so; what that means for each of its parts
+//!    is written in [`domain`].
+//!
+//! A decided exception: a document keeps a natural key. A document has no
+//! surrogate key, no number or random id that stands for it; the SHA-256 of
+//! its bytes is its identity. Its bytes never change, and a second key for
+//! the same bytes would make one file two documents, which rule 1 forbids. The
+//! one thing that changes over time is the record, and the record is not
+//! stored (rule 3), so nothing that is stored needs a key apart from its
+//! content.
 //!
 //! # Storing and proving
 //!
@@ -181,6 +198,38 @@
 //! - Document bytes are untrusted input. They are hashed and stored, never
 //!   interpreted.
 //! - Stored bytes are not encrypted by docnook.
+//!
+//! # Compatibility
+//!
+//! Entries are kept for good, so what a version reads of them is a promise
+//! that later versions have to keep in mind.
+//!
+//! - When a version knows more kinds of entry, the same set of entries can give
+//!   a different record: an entry that was unknown takes its place in the order
+//!   by its kind, which can differ from its place before. The order is in
+//!   [`domain`].
+//! - Two unknown entries, or two unreadable items, are the same when their
+//!   stored bytes are the same. The same fact written in two encodings counts
+//!   twice.
+//! - The rules of a value (the characters it may hold, its upper limit) can
+//!   change. Narrowing one makes an existing entry unreadable to the later
+//!   version; widening one makes an entry written by the later version
+//!   unreadable to the earlier.
+//!
+//! # Limitations
+//!
+//! Entries are appended with no coordination between writers, and these limits
+//! follow from that.
+//!
+//! - Time is the clock of the writer. When a clock moves backwards, an entry
+//!   written later sorts before earlier ones.
+//! - Entries that one actor wrote in the same millisecond and that are equal in
+//!   every part count as one.
+//! - When two writers do opposite things in the same millisecond (add and
+//!   remove a link, add and remove the bytes), which one wins is decided by
+//!   the order of entries rather than by which was written first: for two
+//!   writers, by their actor names; for one writer, by the kind of entry. See
+//!   [`domain`].
 //!
 //! # What is deliberately absent
 //!
