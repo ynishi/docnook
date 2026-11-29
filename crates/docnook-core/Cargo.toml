@@ -1,0 +1,16 @@
+[package]
+name = "docnook-core"
+description = "Core (SDK) of docnook: A thin hosted store for source documents (PDFs, scans, captures) addressed by SHA-256, for coding agents over MCP"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+arch-lint.workspace = true
