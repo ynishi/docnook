@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1795960459852,
+  "book": "verification",
+  "id": "01a22795-d26c-75ae-8b97-1b5f7392dd6a",
+  "kind": "exempt",
+  "link": "verifies",
+  "reason": "Rule 8 is about where entries are stored and how an index is rebuilt; no code stores entries, so no test can check it.",
+  "subject": "01a2276e-e6fc-756b-92b2-9306ca9dd2bf",
+  "v": 1
+}

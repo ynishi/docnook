@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1795960459731,
+  "book": "verification",
+  "id": "01a22795-d1f2-7161-bf04-a8ca6605f2d3",
+  "kind": "exempt",
+  "link": "verifies",
+  "reason": "Rule 2 is about what storing and describing do to the bytes; no code stores or describes a document, so no test can check it.",
+  "subject": "01a2276e-e687-744a-a70c-b2e174d2bfa0",
+  "v": 1
+}

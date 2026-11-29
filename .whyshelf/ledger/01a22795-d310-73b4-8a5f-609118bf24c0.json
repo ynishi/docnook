@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:a43dc3f6f28474f903f354401f60f47b5f1f84557c3cde438a2a3163a32111b3",
+      "link": "tests",
+      "name": "crates/docnook-core/src/domain/record.rs::tests::an_unreadable_item_is_kept_with_its_bytes_and_makes_the_record_partial",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1795960459893,
+  "expires": null,
+  "frame": [
+    {
+      "address": "37fc050849ef00b88c964bdfb7376f080ab5544e",
+      "hash": "sha256:3a3a0592babdb952f13bb712cc77de73d01a8271c12d890eacc09bf79cc413e3",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "9"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2276e-e70e-7193-b8aa-c6ac38852770"
+    }
+  ],
+  "id": "01a22795-d310-73b4-8a5f-609118bf24c0",
+  "kind": "decision",
+  "reason": "Read: each requirement as a need, each spec against its rule in docnook::model, each verification against the test it names.",
+  "revision": "3ad04ff693d74d16fc487575034294805465abd1",
+  "seen": "sha256:402bb15d325ce39e4d324f6425fbfc062a888427372021025a117e55eae46939",
+  "seen_address": "af1e503daee2adfdfef6fa396c8b0c80fcb17fbc",
+  "subject": "01a2276f-2c2a-74e6-9c50-83c88f2b640e",
+  "v": 1,
+  "verb": "approve"
+}

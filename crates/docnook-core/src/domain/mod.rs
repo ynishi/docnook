@@ -1,10 +1,13 @@
-//! The rules and types of the problem, in its own words.
+//! The types of the problem, and the rules of their values, in its own words.
 //!
 //! Pure: nothing here touches the file system, a process, the environment, the
 //! network, the clock or a random source. A value that comes from outside
 //! (a file's contents, the current time) is passed in by the caller.
 //! A value with rules is a type, not a `String`: an enum for a closed set,
 //! a newtype that checks its input for anything else.
+//!
+//! Rules 3 and 9 of the model name this module for their detail: the total
+//! order of entries and what a partial record means are written below.
 //!
 //! The types describe one document and what is known about it. A document is its
 //! bytes, named by [`DocumentId`] and pointed at by [`DocumentRef`]. Everything

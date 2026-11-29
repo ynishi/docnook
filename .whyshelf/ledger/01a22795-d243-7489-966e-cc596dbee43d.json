@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1795960459811,
+  "book": "verification",
+  "id": "01a22795-d243-7489-966e-cc596dbee43d",
+  "kind": "exempt",
+  "link": "verifies",
+  "reason": "Rule 7 is about computing the reverse direction of a relation; no code computes it, so no test can check it.",
+  "subject": "01a2276e-e6e9-74ea-971a-7fed060f0967",
+  "v": 1
+}

@@ -1,0 +1,15 @@
+{
+  "actor": "ynishi",
+  "at": 1795960459893,
+  "expires": null,
+  "frame": [],
+  "id": "01a22795-d294-7251-95a1-a2e6baf18aea",
+  "kind": "decision",
+  "reason": "Read: each requirement as a need, each spec against its rule in docnook::model, each verification against the test it names.",
+  "revision": "3ad04ff693d74d16fc487575034294805465abd1",
+  "seen": "sha256:e0fb389155c7581a5e77804a6be1502e31f30a9fbe83a00383b59513d52d8af4",
+  "seen_address": "4534fb8d5d39f9714d745f96fc7187d53a48df43",
+  "subject": "01a2276e-ace6-703d-80e9-e1a15ad1c485",
+  "v": 1,
+  "verb": "approve"
+}

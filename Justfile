@@ -1,14 +1,19 @@
 
 # `check` is the definition of green. CI runs it and nothing else, so a gate
-# added here is picked up there without a second edit.
+# added here is picked up there without a second edit. Installing a tool the
+# gates need is part of providing the machine, and a recipe does it
+# (`shelf-install`), so the version is written here and nowhere else.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# The version of whyshelf the `shelf` gate runs with.
+whyshelf_version := "0.2.0"
 
 default:
     @just --list
 
 # Everything a change owes before it is handed over.
-check: rust-fmt-check rust-clippy rust-test rust-doc deny
+check: rust-fmt-check rust-clippy rust-test rust-doc deny shelf
 
 rust-fmt-check:
     cargo fmt --all -- --check
@@ -25,6 +30,55 @@ rust-doc:
 
 deny:
     cargo deny check
+
+# Installs the whyshelf the `shelf` gate needs, at the version this file names.
+shelf-install:
+    cargo install --locked whyshelf-cli@{{whyshelf_version}}
+
+# The shelf (`shelf/`): the declaration and the documents are valid and cover
+# what they declare to cover, no judgement has stopped holding, and every
+# document has been judged. Needs `whyshelf` (`just shelf-install`) and `jq`.
+# Quiet on success; the output of the step that failed is shown.
+shelf: rust-doc
+    #!/usr/bin/env bash
+    set -euo pipefail
+    want="whyshelf {{whyshelf_version}}"
+    if ! command -v whyshelf >/dev/null 2>&1 || [ "$(whyshelf --version)" != "$want" ]; then
+        echo "shelf: $want is needed; run 'just shelf-install'" >&2
+        exit 1
+    fi
+    if ! command -v jq >/dev/null 2>&1; then
+        echo "shelf: jq is needed; install it with your package manager" >&2
+        exit 1
+    fi
+    if ! out="$(whyshelf check 2>&1)"; then
+        echo "shelf: whyshelf check failed" >&2
+        printf '%s\n' "$out" >&2
+        exit 1
+    fi
+    if ! out="$(whyshelf stale --exit-code 2>&1)"; then
+        echo "shelf: whyshelf stale found a judgement that no longer holds" >&2
+        printf '%s\n' "$out" >&2
+        exit 1
+    fi
+    if ! out="$(whyshelf status --standing pending)" \
+        || ! printf '%s' "$out" | jq -e '.docs | type == "array" and length == 0' >/dev/null; then
+        echo "shelf: documents nobody has judged" >&2
+        printf '%s\n' "$out" >&2
+        exit 1
+    fi
+
+# A judgement is written by a person who read the document, and recorded under
+# that person's name: WHYSHELF_ACTOR.
+[positional-arguments]
+shelf-judge +args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -z "${WHYSHELF_ACTOR:-}" ]; then
+        echo "shelf-judge: WHYSHELF_ACTOR is empty; set it to your GitHub handle" >&2
+        exit 1
+    fi
+    whyshelf judge "$@"
 
 # One worktree per issue, cut from a freshly fetched origin/main.
 worktree-new type slug:
