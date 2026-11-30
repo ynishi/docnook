@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1796002842816,
+  "id": "01a22a1c-88f3-755c-b8f8-5302598c345d",
+  "kind": "revocation",
+  "reason": "Library::add now adds documents, and V-17 verifies rule 1 with the test of a second add of the same bytes.",
+  "targets": [
+    "01a22795-d1c9-7595-ac34-0c4341734bee"
+  ],
+  "v": 1
+}

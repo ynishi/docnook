@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1796002842937,
+  "id": "01a22a1c-896c-7385-8ca1-c42d7d4af415",
+  "kind": "revocation",
+  "reason": "The reason no longer holds: code now stores and describes documents.",
+  "targets": [
+    "01a22795-d1f2-7161-bf04-a8ca6605f2d3"
+  ],
+  "v": 1
+}

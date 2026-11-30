@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1796002842998,
+  "book": "verification",
+  "id": "01a22a1c-89a9-7273-ad96-a6dc0bd4d067",
+  "kind": "exempt",
+  "link": "verifies",
+  "reason": "Rule 2 has two parts, bytes never modified and what is learned kept in entries outside them; no single test checks both as stated.",
+  "subject": "01a2276e-e687-744a-a70c-b2e174d2bfa0",
+  "v": 1
+}

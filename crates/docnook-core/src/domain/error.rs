@@ -5,6 +5,8 @@ use std::fmt;
 
 use thiserror::Error;
 
+use super::value::Timestamp;
+
 /// Text that is not the form of a document id or reference.
 ///
 /// The checks run in the order prefix, length, digits, and the first one that
@@ -110,6 +112,21 @@ pub enum ValueError {
         what: ValueName,
         /// What the shape has to be.
         expected: &'static str,
+    },
+}
+
+/// No time can be made that comes after what was read.
+///
+/// See [`Record::next_at`](super::Record::next_at).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Error)]
+pub enum TimeError {
+    /// The last entry read is at the largest time a [`Timestamp`](super::Timestamp)
+    /// holds, so nothing can be written after it. The writer's clock or a stored
+    /// entry's time is wrong; fix the source of that time.
+    #[error("no time after {} ms can be made", .last.unix_millis())]
+    Exhausted {
+        /// The time of the last entry read.
+        last: Timestamp,
     },
 }
 

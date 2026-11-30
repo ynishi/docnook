@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::entry::{Addition, Entry, EntryKind, Origin};
-use super::error::{EntryError, IdError, ValueError};
+use super::error::{EntryError, IdError, TimeError, ValueError};
 use super::id::DocumentId;
 use super::value::{Actor, ByteSize, Reason, Timestamp, Uri};
 
@@ -175,6 +175,7 @@ pub struct Record {
     unknown: Vec<Entry>,
     unreadable: Vec<Unreadable>,
     conflicts: Vec<Conflict>,
+    last_at: Option<Timestamp>,
 }
 
 impl Record {
@@ -209,6 +210,7 @@ impl Record {
         let mut unknown: Vec<Entry> = Vec::new();
         let mut foreign: Vec<Conflict> = Vec::new();
         let mut size_conflicts: Vec<Conflict> = Vec::new();
+        let mut last_at: Option<Timestamp> = None;
 
         for entry in entries {
             if *entry.document() != document {
@@ -216,6 +218,9 @@ impl Record {
                 continue;
             }
             let at = entry.at().clone();
+            if last_at.as_ref().is_none_or(|last| *last < at) {
+                last_at = Some(at.clone());
+            }
             let actor = entry.actor().clone();
             match entry.kind() {
                 EntryKind::Added(addition) => {
@@ -281,6 +286,7 @@ impl Record {
             unknown,
             unreadable: unreadable.into_iter().collect(),
             conflicts,
+            last_at,
         }
     }
 
@@ -356,6 +362,40 @@ impl Record {
     #[must_use]
     pub fn conflicts(&self) -> &[Conflict] {
         &self.conflicts
+    }
+
+    /// The latest time among the entries of this document that the fold
+    /// applied, an entry of an unknown kind included; `None` when there is
+    /// none.
+    ///
+    /// A foreign entry is not counted, because it is not about this document,
+    /// and neither is an unreadable item, because its time cannot be read. The
+    /// time of an unreadable item can therefore be later than this one.
+    #[must_use]
+    pub fn last_at(&self) -> Option<&Timestamp> {
+        self.last_at.as_ref()
+    }
+
+    /// The time for the next entry a writer writes about this document, given
+    /// the clock's `now`: the later of `now` and one millisecond after
+    /// [`Record::last_at`], so that the new entry follows every entry that was
+    /// read (rule 10 of the model, `docnook::model`).
+    ///
+    /// # Errors
+    ///
+    /// [`TimeError::Exhausted`] when `last_at` is the largest time a
+    /// [`Timestamp`] holds and so no later time exists.
+    pub fn next_at(&self, now: Timestamp) -> Result<Timestamp, TimeError> {
+        let Some(last) = &self.last_at else {
+            return Ok(now);
+        };
+        if now > *last {
+            return Ok(now);
+        }
+        last.unix_millis()
+            .checked_add(1)
+            .map(Timestamp::from_unix_millis)
+            .ok_or_else(|| TimeError::Exhausted { last: last.clone() })
     }
 }
 
@@ -882,6 +922,76 @@ mod tests {
             link_add(1, "a", "urn:x"),
         ]);
         assert_eq!(r.completeness(), Completeness::Complete);
+    }
+
+    // ---- the time of the next entry ----
+
+    fn at(ms: i64) -> Timestamp {
+        Timestamp::from_unix_millis(ms)
+    }
+
+    #[test]
+    fn next_at_without_entries_is_now() {
+        let r = fold(vec![]);
+        assert_eq!(r.last_at(), None);
+        assert_eq!(r.next_at(at(-5)), Ok(at(-5)));
+        assert_eq!(r.next_at(at(7)), Ok(at(7)));
+    }
+
+    #[test]
+    fn next_at_keeps_a_now_after_the_last_entry() {
+        let r = fold(vec![add(10, "a", 1), by_hand(12, "a")]);
+        assert_eq!(r.last_at(), Some(&at(12)));
+        assert_eq!(r.next_at(at(13)), Ok(at(13)));
+        assert_eq!(r.next_at(at(500)), Ok(at(500)));
+    }
+
+    #[test]
+    fn next_at_puts_a_now_at_or_before_the_last_entry_one_millisecond_after_it() {
+        let r = fold(vec![add(10, "a", 1), by_hand(12, "a")]);
+        assert_eq!(r.next_at(at(12)), Ok(at(13)));
+        assert_eq!(r.next_at(at(3)), Ok(at(13)));
+        assert_eq!(r.next_at(at(i64::MIN)), Ok(at(13)));
+    }
+
+    #[test]
+    fn next_at_counts_the_time_of_an_unknown_entry() {
+        let r = fold(vec![
+            add(10, "a", 1),
+            item(unknown_entry(40, "a", "future", &[1])),
+        ]);
+        assert_eq!(r.last_at(), Some(&at(40)));
+        assert_eq!(r.next_at(at(20)), Ok(at(41)));
+    }
+
+    #[test]
+    fn next_at_does_not_count_the_time_of_a_foreign_entry() {
+        let r = fold(vec![
+            add(10, "a", 1),
+            item(entry_in(2, 90, "a", EntryKind::Added(addition(1)))),
+        ]);
+        assert_eq!(r.last_at(), Some(&at(10)));
+        assert_eq!(r.next_at(at(20)), Ok(at(20)));
+    }
+
+    #[test]
+    fn next_at_does_not_count_an_unreadable_item() {
+        let r = fold(vec![unreadable_item(b"junk")]);
+        assert_eq!(r.last_at(), None);
+        assert_eq!(r.next_at(at(20)), Ok(at(20)));
+    }
+
+    #[test]
+    fn next_at_is_exhausted_after_the_largest_time() {
+        let r = fold(vec![add(i64::MAX, "a", 1)]);
+        assert_eq!(
+            r.next_at(at(i64::MAX)),
+            Err(TimeError::Exhausted { last: at(i64::MAX) })
+        );
+        assert_eq!(
+            r.next_at(at(0)),
+            Err(TimeError::Exhausted { last: at(i64::MAX) })
+        );
     }
 
     // ---- order and repetition do not matter ----

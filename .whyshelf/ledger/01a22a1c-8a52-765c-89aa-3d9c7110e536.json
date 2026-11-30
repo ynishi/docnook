@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:cf71b75ff84f279e60313f9073a965be2f63999e88078461859a052a2afcc02d",
+      "link": "tests",
+      "name": "crates/docnook-core/tests/library.rs::a_clock_that_goes_back_still_puts_a_later_entry_after_an_earlier_one",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796002843059,
+  "expires": null,
+  "frame": [
+    {
+      "address": "44890e0e37d51021b8e831fcbc6a0bb959f1b090",
+      "hash": "sha256:8cb1ad1a48a86e05d63b16ecd511aca966235f75a475b1d657f7bcce8e18dd9a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "10"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a229de-561e-7236-9b9e-bd4cb49c18fa"
+    }
+  ],
+  "id": "01a22a1c-8a52-765c-89aa-3d9c7110e536",
+  "kind": "decision",
+  "reason": "Read: rules 10 and 11 in docnook::model, each spec against its rule, each verification against the test it names; specs 1-9 re-read against the model with the new rules.",
+  "revision": "9b9af69691f9f16719727191f373e569f9d9c8da",
+  "seen": "sha256:8003fd6d6a0e94e4d68a8fab4ef20648661ee7b388bc17638e666a6fd488d309",
+  "seen_address": "1c8465ebd74c0f0dec8e2b93fe5c0da1414ab9a5",
+  "subject": "01a229de-86d2-7124-b2c0-3fabe8bdbc41",
+  "v": 1,
+  "verb": "approve"
+}
