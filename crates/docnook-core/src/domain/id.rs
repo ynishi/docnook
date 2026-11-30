@@ -3,6 +3,8 @@
 use std::fmt;
 use std::str::FromStr;
 
+use sha2::{Digest, Sha256};
+
 use super::error::IdError;
 
 const ID_PREFIX: &str = "sha256:";
@@ -14,12 +16,26 @@ const DIGEST_HEX_LEN: usize = 64;
 /// The text form is `sha256:` followed by 64 lowercase hex digits, and nothing
 /// else parses: one spelling per document means two texts are the same
 /// document exactly when they are the same string. Parsing is the only way
-/// text becomes an id; this type never computes a hash.
+/// text becomes an id. The hash of bytes is computed by [`DocumentId::digest`]
+/// and nowhere else; the other ways to make an id ([`DocumentId::from_bytes`]
+/// and `FromStr`) compute none.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DocumentId([u8; 32]);
 
 impl DocumentId {
-    /// Wraps a digest that was computed elsewhere.
+    /// The id of `bytes`: the SHA-256 digest of them.
+    ///
+    /// This is the one place that says which document some bytes are. It
+    /// takes the bytes as a value and returns a value, so it stays pure; a
+    /// caller that must not block while hashing a large body runs it where
+    /// blocking is allowed.
+    #[must_use]
+    pub fn digest(bytes: &[u8]) -> Self {
+        Self(Sha256::digest(bytes).into())
+    }
+
+    /// Wraps a digest that was computed elsewhere. It checks nothing and
+    /// computes nothing.
     #[must_use]
     pub fn from_bytes(digest: [u8; 32]) -> Self {
         Self(digest)
@@ -135,6 +151,18 @@ mod tests {
 
     fn ref_text(hex: &str) -> String {
         format!("doc:sha256:{hex}")
+    }
+
+    #[test]
+    fn the_digest_of_known_bytes_is_their_sha256() {
+        assert_eq!(
+            DocumentId::digest(b"").to_string(),
+            "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            DocumentId::digest(b"abc").to_string(),
+            "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]

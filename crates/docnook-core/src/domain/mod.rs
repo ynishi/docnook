@@ -7,7 +7,8 @@
 //! a newtype that checks its input for anything else.
 //!
 //! Rules 3 and 9 of the model name this module for their detail: the total
-//! order of entries and what a partial record means are written below.
+//! order of entries and what a partial record means are written below. Rule 10
+//! names [`Record::next_at`], which decides the time of the next entry.
 //!
 //! The types describe one document and what is known about it. A document is its
 //! bytes, named by [`DocumentId`] and pointed at by [`DocumentRef`]. Everything
@@ -41,6 +42,12 @@
 //!   Unknown { .. }  unknown += the whole entry
 //!
 //!   completeness(): Partial when unknown() or unreadable() holds anything
+//!
+//!   last_at()       the latest time among the entries of this document that
+//!                   were applied, Unknown ones included; Foreign and
+//!                   Unreadable are not counted
+//!   next_at(now)    now if after last_at(), else last_at() + 1 ms
+//!                   (no last_at(): now) --> Err(TimeError::Exhausted) at i64::MAX
 //! ```
 //!
 //! # Invariants
@@ -51,7 +58,8 @@
 //! have a public `new` because the types they are made of have already checked
 //! everything there is to check. An enum ([`Origin`], [`EntryKind`],
 //! [`UnreadableWhy`], [`Decoded`], [`Content`], [`Completeness`], [`Conflict`],
-//! the error enums and [`ValueName`]) is open to construction, since its
+//! the error enums ([`TimeError`] among them) and [`ValueName`]) is open to
+//! construction, since its
 //! variants and their contents are public. What keeps it sound is the type of
 //! its contents (a checked newtype, or a [`Recorded`] or [`Removal`] that only
 //! the fold makes) and the private fields of [`Record`]. A [`Content`] or a
@@ -62,8 +70,9 @@
 //!
 //! The rule of each value is written in the doc of its type:
 //!
-//! - [`DocumentId`] names a document by the digest of its bytes; [`DocumentRef`]
-//!   is how text outside points at it.
+//! - [`DocumentId`] names a document by the digest of its bytes, which
+//!   [`DocumentId::digest`] computes; [`DocumentRef`] is how text outside
+//!   points at it.
 //! - [`Timestamp`] is a point in time.
 //! - [`Actor`] is the name a writer is recorded under.
 //! - [`Uri`] is a link target.
@@ -128,7 +137,7 @@
 //! # Errors
 //!
 //! [`Record::fold`] returns no error. The other errors are returned by the
-//! constructors and the parsers.
+//! constructors, the parsers and [`Record::next_at`].
 //!
 //! - [`IdError`], from the `FromStr` of [`DocumentId`] and [`DocumentRef`]: the
 //!   text is not an id or a reference. `MissingPrefix` means the text does not
@@ -149,6 +158,10 @@
 //! - [`EntryError`], from [`Entry::new`]: `DerivedFromSelf` means a derived
 //!   origin names the entry's own document. Fix it by passing the id of the
 //!   document the bytes were derived from.
+//! - [`TimeError`], from [`Record::next_at`]: `Exhausted { last }` means the
+//!   last entry read is at the largest time a [`Timestamp`] holds, so no entry
+//!   can follow it. Either the writer's clock or the time of a stored entry is
+//!   wrong. Fix it at the source of that time; nothing is written until then.
 //!
 //! An item that fails one of these when it is decoded is not lost: it becomes an
 //! [`Unreadable`] with the error as its [`UnreadableWhy`].
@@ -174,10 +187,12 @@
 //!
 //! [`Completeness::Partial`] says that some item was unreadable or of an
 //! unknown kind. Every accessor of [`Record`] (`content`, `additions`,
-//! `removals`, `origins`, `primary_origin`, `links` and `conflicts`) is then the
-//! result of the entries this version could read and nothing more. An item that
-//! was not read may have been one that changes the state, or one that shows a
-//! disagreement. A caller that shows or acts on a partial record says that it is
+//! `removals`, `origins`, `primary_origin`, `links`, `conflicts` and `last_at`)
+//! is then the result of the entries this version could read and nothing more.
+//! An item that was not read may have been one that changes the state, or one
+//! that shows a disagreement. The time of an unreadable item is not counted in
+//! `last_at`, so the time [`Record::next_at`] gives can come before an item
+//! that could not be read. A caller that shows or acts on a partial record says that it is
 //! partial, and passes the unknown entries and the unreadable items on
 //! unchanged.
 
@@ -188,7 +203,7 @@ mod record;
 mod value;
 
 pub use entry::{Addition, Entry, EntryKind, Origin};
-pub use error::{EntryError, IdError, ValueError, ValueName};
+pub use error::{EntryError, IdError, TimeError, ValueError, ValueName};
 pub use id::{DocumentId, DocumentRef};
 pub use record::{
     Completeness, Conflict, Content, Decoded, Record, Recorded, Removal, Unreadable, UnreadableWhy,

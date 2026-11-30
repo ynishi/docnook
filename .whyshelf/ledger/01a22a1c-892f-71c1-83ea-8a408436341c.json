@@ -1,0 +1,11 @@
+{
+  "actor": "ynishi",
+  "at": 1796002842877,
+  "id": "01a22a1c-892f-71c1-83ea-8a408436341c",
+  "kind": "revocation",
+  "reason": "MemoryLocation and Library now store entries, and V-18 verifies that a listing is rebuilt from the location.",
+  "targets": [
+    "01a22795-d26c-75ae-8b97-1b5f7392dd6a"
+  ],
+  "v": 1
+}

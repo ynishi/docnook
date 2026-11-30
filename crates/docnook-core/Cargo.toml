@@ -11,7 +11,11 @@ documentation.workspace = true
 readme.workspace = true
 
 [dependencies]
+bytes.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
 arch-lint.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }

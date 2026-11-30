@@ -82,6 +82,21 @@
 //!    appears in the record with its bytes as stored. A record that has
 //!    either is partial, and says so; what that means for each of its parts
 //!    is written in [`domain`](crate::domain).
+//! 10. The time of an entry a writer writes about a document is later than
+//!     the time of every entry the writer read about that document: the later
+//!     of the clock's time and one millisecond after the last entry read. When
+//!     no later time exists, nothing is written. Writers that wrote without
+//!     reading each other's entries are not ordered by this; what remains is
+//!     in [Limitations](crate#limitations). Owner: the domain,
+//!     [`Record::next_at`](docnook_core::domain::Record::next_at).
+//! 11. Bytes are accepted only when they match the id and the size they were
+//!     offered under, and an add succeeds only when the bytes read back from
+//!     the location hash to that id. Bytes already in a location are never
+//!     replaced. Bytes that do not hash to their id are not handed to a
+//!     reader. Owner: the use cases,
+//!     [`Library`](docnook_core::app::Library); never replacing is also the
+//!     contract of the port,
+//!     [`Location::create_bytes`](docnook_core::app::Location::create_bytes).
 //!
 //! A decided exception: a document keeps a natural key. A document has no
 //! surrogate key, no number or random id that stands for it; the SHA-256 of

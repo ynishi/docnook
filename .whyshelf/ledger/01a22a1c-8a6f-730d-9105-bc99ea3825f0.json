@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:b336cb774a44c392ddc2c6912f473466f2bea4300f8749359aaeb99158f715bb",
+      "link": "tests",
+      "name": "crates/docnook-core/tests/library.rs::the_same_bytes_added_again_record_an_origin_and_nothing_else",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796002843059,
+  "expires": null,
+  "frame": [
+    {
+      "address": "8b45ca355889b01fb3d424d8e2ff150b81a7204f",
+      "hash": "sha256:7381a84c11e92af604db537478ed7c3fbc4813acfc9b82b9a5cbbcde14c359c4",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "1"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2276e-bd29-737f-9895-4d19401dc825"
+    }
+  ],
+  "id": "01a22a1c-8a6f-730d-9105-bc99ea3825f0",
+  "kind": "decision",
+  "reason": "Read: rules 10 and 11 in docnook::model, each spec against its rule, each verification against the test it names; specs 1-9 re-read against the model with the new rules.",
+  "revision": "9b9af69691f9f16719727191f373e569f9d9c8da",
+  "seen": "sha256:6b0246ad4e79e049dd562c059cf86fe79702e6f410d3fa695076aa4333dc4027",
+  "seen_address": "4cac30e05e368465316c4654508105ce330768db",
+  "subject": "01a229e3-c61b-71ff-b564-e177e1289033",
+  "v": 1,
+  "verb": "approve"
+}

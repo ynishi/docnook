@@ -1,0 +1,56 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:830fdefa3e50ee1a2a6d67e6b8a30b4adcd71a463790d48f264b7908c99532d3",
+      "link": "rustdoc",
+      "name": "docnook::model",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:b1d80ef08c4c44dd8d77e96de7ca15154771ad8c30422b7bb60842dba7422750",
+      "link": "rustdoc",
+      "name": "docnook_core::app::Library",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:003b6cb0468b7edc40ce8ccc9b13230db825c0f945c697e65bf63ce36d9f187c",
+      "link": "rustdoc",
+      "name": "docnook_core::app::Location::create_bytes",
+      "space": "rust-item",
+      "state": "present"
+    }
+  ],
+  "at": 1796002843059,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4534fb8d5d39f9714d745f96fc7187d53a48df43",
+      "hash": "sha256:e0fb389155c7581a5e77804a6be1502e31f30a9fbe83a00383b59513d52d8af4",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "1"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-ace6-703d-80e9-e1a15ad1c485"
+    }
+  ],
+  "id": "01a22a1c-8a41-75cd-bcf5-b017dc593b42",
+  "kind": "decision",
+  "reason": "Read: rules 10 and 11 in docnook::model, each spec against its rule, each verification against the test it names; specs 1-9 re-read against the model with the new rules.",
+  "revision": "9b9af69691f9f16719727191f373e569f9d9c8da",
+  "seen": "sha256:a9818d60a292cff0dc08dcbd8dfb4dd60e1db0d8de6124c426cf7ac81942e867",
+  "seen_address": "c0275a24b5ac5017fd6e8b16cd58a55145459ad3",
+  "subject": "01a229de-5657-711a-bd8c-6b520d989ef8",
+  "v": 1,
+  "verb": "approve"
+}

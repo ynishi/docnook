@@ -53,7 +53,7 @@
 //! ```text
 //! add
 //!   client   hash the file, send sha256 + size + bytes
-//!   server   hash while receiving      -> mismatch: refuse, keep nothing
+//!   server   hash the bytes            -> mismatch: refuse, keep nothing
 //!            for each location:
 //!              already there and intact -> skip the write
 //!              write in one request
@@ -70,6 +70,8 @@
 //!
 //! - A write is acknowledged only when it is durable. There is no background
 //!   queue between accepting a document and storing it.
+//! - What is accepted, when a write counts as done, and that bytes already in a
+//!   location are not replaced, are rule 11 of [`model`].
 //! - A storage provider's own checksum handling is not relied on. Whether a
 //!   provider rejects a wrong checksum differs from one to the next and is
 //!   not always documented, so the read-back is what counts.
@@ -90,8 +92,8 @@
 //!
 //! - The words and the rules of the model: [`model`].
 //! - The types of the model: [`domain`].
-//! - The use cases (add, get, list, link, remove, verify) and the ports they
-//!   need: [`app`].
+//! - The use cases (add, get, record, list, link, unlink, remove) and the ports
+//!   they need (`Location`, `Clock`, `Digester`): [`app`].
 //! - The adapters behind those ports: [`infra`].
 //!
 //! # Layers
@@ -143,8 +145,13 @@
 //! Entries are appended with no coordination between writers, and these limits
 //! follow from that.
 //!
-//! - Time is the clock of the writer. When a clock moves backwards, an entry
-//!   written later sorts before earlier ones.
+//! By rule 10 of [`model`], an entry of a writer sorts after every entry that
+//! writer read. What remains is between writers that wrote without reading each
+//! other's entries, which includes two processes that use the same actor name:
+//!
+//! - Time is the clock of the writer. When one writer's clock is behind
+//!   another's, the entry it writes later can sort before the other's earlier
+//!   one.
 //! - Entries that one actor wrote in the same millisecond and that are equal in
 //!   every part count as one.
 //! - When two writers do opposite things in the same millisecond (add and
@@ -152,6 +159,18 @@
 //!   the order of entries rather than by which was written first: for two
 //!   writers, by their actor names; for one writer, by the kind of entry. See
 //!   [`domain`].
+//!
+//! Others follow from appending without coordination and from not deleting a
+//! corrupt object:
+//!
+//! - When a remove and an add of the same bytes overlap, the record can say a
+//!   document is stored while its bytes are gone: the add found the bytes
+//!   intact and recorded itself, and the remove then deleted them. A read of the
+//!   document answers that the bytes are missing, a verify finds it as missing,
+//!   and adding the same bytes again restores it.
+//! - A document whose stored bytes are corrupt is refused by both add and
+//!   remove, because a corrupt object is neither replaced nor deleted; it is
+//!   set aside only by verify.
 //!
 //! # What is deliberately absent
 //!
