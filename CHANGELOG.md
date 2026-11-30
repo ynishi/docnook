@@ -18,3 +18,15 @@ and this project adheres to
   judgement that no longer holds and on a document nobody has judged;
   `just shelf-install` installs the tool it runs, and `just shelf-judge` records
   a judgement.
+- The use cases of `docnook_core::app::Library` (add, record, get, list, link,
+  unlink, remove) and the ports they need: `Location`, `Clock` and `Digester`.
+- `docnook_core::infra::MemoryLocation`, a `Location` kept in memory, with
+  `SystemClock` and `BlockingDigester`.
+- `DocumentId::digest`, which computes the SHA-256 id of bytes, and
+  `Record::next_at`, which gives the time of the next entry, with
+  `TimeError`.
+- Rule 10 of `docnook::model`: a writer's entry is later than every entry the
+  writer read about the document.
+- Rule 11 of `docnook::model`: bytes are accepted only under the id and size they
+  were offered with, an add succeeds only after the bytes are read back, and
+  bytes already in a location are never replaced.
