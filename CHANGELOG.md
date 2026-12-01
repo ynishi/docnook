@@ -30,3 +30,19 @@ and this project adheres to
 - Rule 11 of `docnook::model`: bytes are accepted only under the id and size they
   were offered with, an add succeeds only after the bytes are read back, and
   bytes already in a location are never replaced.
+- `Library::verify`, which checks one location at the level `Exists`,
+  `Content` or `Sample`, reports each document as healthy, unexpected,
+  corrupt, absent or unchecked, and can set corrupt bytes aside.
+- The findings of a check in `docnook_core::domain` (`ReadFinding`,
+  `SizeFinding`, `Expectation`, `Level`, `Sample` and the types they carry),
+  and the entry kind `SetAside` with `Content::SetAside`.
+- `Location::size` and `Location::set_aside`, which moves bytes out of their
+  name only when they are unchanged since they were read.
+- Rule 12 of `docnook::model`: bytes that do not hash to their name are set
+  aside, never deleted or overwritten, and an add of the right bytes restores
+  the document.
+
+### Changed
+
+- `Location::bytes` returns the bytes together with a `Version` of the stored
+  object.
