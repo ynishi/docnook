@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:b6b650ac0ebf0c25db98a02b370b4ebf870209b3d03d06d4302afcf620c3fba3",
+      "link": "rustdoc",
+      "name": "docnook::model",
+      "space": "rust-item",
+      "state": "present"
+    }
+  ],
+  "at": 1796127466947,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4534fb8d5d39f9714d745f96fc7187d53a48df43",
+      "hash": "sha256:e0fb389155c7581a5e77804a6be1502e31f30a9fbe83a00383b59513d52d8af4",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "1"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-ace6-703d-80e9-e1a15ad1c485"
+    }
+  ],
+  "id": "01a2318a-2617-771c-90da-ea14bea381ae",
+  "kind": "decision",
+  "reason": "Read: the Location contract in app::port (observable guarantees only), rules 11 and 12 against it, V-24 and V-28..V-48 against the tests they name; specs 1-12 re-read against the model.",
+  "revision": "9d5665312edac5ad18af8ef6b068161c13e83aa8",
+  "seen": "sha256:7381a84c11e92af604db537478ed7c3fbc4813acfc9b82b9a5cbbcde14c359c4",
+  "seen_address": "8b45ca355889b01fb3d424d8e2ff150b81a7204f",
+  "subject": "01a2276e-bd29-737f-9895-4d19401dc825",
+  "v": 1,
+  "verb": "approve"
+}

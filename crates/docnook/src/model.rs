@@ -98,8 +98,11 @@
 //!     replaced; taking bytes off their name is rule 12 and nothing else. Bytes
 //!     that do not hash to their id are not handed to a reader. Owner: the use
 //!     cases, [`Library`](docnook_core::app::Library); never replacing is also
-//!     the contract of the port,
-//!     [`Location::create_bytes`](docnook_core::app::Location::create_bytes).
+//!     what the port guarantees,
+//!     [`Location::create_bytes`](docnook_core::app::Location::create_bytes):
+//!     bytes that were under an id before the call are what is read under it
+//!     during the call and after, and only a call that found nothing there
+//!     answers that it stored.
 //! 12. Bytes that a verify finds under a name they do not hash to are set aside:
 //!     moved to where the name does not reach, and only while they are still
 //!     what was read. They are not deleted and nothing is written over them,
@@ -109,7 +112,9 @@
 //!     [`Library::verify`](docnook_core::app::Library::verify), which decides
 //!     what is moved and writes the entry; the port,
 //!     [`Location::set_aside`](docnook_core::app::Location::set_aside), which
-//!     moves only if the bytes are unchanged since they were read; and the
+//!     takes off only bytes with the content that was read, keeps them whole
+//!     under another name, and answers by what the name holds when it
+//!     returns, never with the bytes that were read left on it; and the
 //!     fold,
 //!     [`Record::fold`](docnook_core::domain::Record::fold), which says what
 //!     the entry does to the record.

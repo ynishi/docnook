@@ -37,19 +37,23 @@ pub enum Attempt {
     /// stored, or, when no entry names it, does not list it at all; adding the
     /// right bytes brings it back.
     MovedUnrecorded(LocationError),
-    /// The bytes under the name were not the ones that were read: they were
-    /// written again since. Nothing was moved and no entry was written.
+    /// The location took nothing off the name, and the name holds bytes of
+    /// another version than the one that was read: they were written again
+    /// since, and their content may be the same. No entry was written.
     Changed,
-    /// There were no bytes under the name any more. Nothing was moved and no
-    /// entry was written.
+    /// The location took nothing off the name, and the name holds nothing.
+    /// Whether another call took the bytes off first is not known. No entry
+    /// was written.
     Gone,
     /// No attempt was made because the entry could not be made, and it is made
     /// before anything is moved. The bytes are under their name.
     NotTried(SetAsideError),
     /// The location failed while it set the bytes aside, so what happened to
-    /// them is not known: they are under their name or under the name of the
-    /// set-aside. The next verify says which: corrupt, or missing or not
-    /// stored, or, when no entry names the document, no line for it at all.
+    /// them is not known: they are under their name, or under the name of the
+    /// set-aside, or under both (the location never leaves them in neither).
+    /// The next verify says which: corrupt (under both, a verify that sets
+    /// aside finishes the move), or missing or not stored, or, when no entry names the document, no line
+    /// for it at all.
     Indeterminate(LocationError),
 }
 
@@ -351,9 +355,12 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
     /// was read, and writes the entry that says so.
     ///
     /// The entry is made first, so that nothing is moved when it cannot be; the
-    /// bytes are moved next, by one operation of the location that compares
-    /// the version; and the entry is written only when they were moved, so it
-    /// states only what happened.
+    /// bytes are set aside next, with the version that was read, and the
+    /// location takes off only bytes of the content that was read
+    /// ([`Location::set_aside`], S1); and the entry is written only when the
+    /// location says [`SetAsideOutcome::Moved`] (S3), so it states only what
+    /// happened. After `Changed` or `Gone` the name does not hold the bytes
+    /// that were read (S4, S6).
     async fn try_set_aside(
         &self,
         record: &Record,

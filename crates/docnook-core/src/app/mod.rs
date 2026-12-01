@@ -175,7 +175,7 @@
 //!       Location::set_aside(id, the version that was read)  fails: Indeterminate
 //!         Moved   -> append the entry                       fails: MovedUnrecorded
 //!                    Attempt::Moved
-//!         Changed -> Attempt::Changed   (written again since it was read; nothing moved)
+//!         Changed -> Attempt::Changed   (another version is there; nothing moved)
 //!         Gone    -> Attempt::Gone      (nothing there; nothing moved)
 //!       Line::SetAsideTried
 //!     anything else: Line::Found
@@ -189,15 +189,16 @@
 //!   `Changed` or `Gone` there is none. The entry is made before the move, so
 //!   that a time or an entry that cannot be made moves nothing.
 //! - **The move is conditional on what was read.** The version comes from the
-//!   same call that read the bytes, and the location moves them only when they
-//!   still have it, so bytes written again after the read are not moved. See
-//!   [`Location::set_aside`].
+//!   same call that read the bytes, and the location takes off only bytes of
+//!   the content that was read, so bytes of another content written after the
+//!   read are not moved. See [`Location::set_aside`].
 //! - **Set-aside bytes are not deleted.** After `MovedUnrecorded` they are
 //!   under the name of the set-aside, and after `Indeterminate` under their
-//!   name or under that one; no entry says they were set aside. The next
-//!   verify says which: the same corrupt bytes, or `Missing` or `NotStored`,
-//!   or, for a document no entry names, no line at all, since the location no
-//!   longer lists it. The Limitations of the crate doc have the rest.
+//!   name, under that one, or under both; no entry says they were set aside.
+//!   The next verify says which: the same corrupt bytes, or `Missing` or
+//!   `NotStored`, or, for a document no entry names, no line at all, since the
+//!   location no longer lists it. The Limitations of the crate doc have the
+//!   rest.
 //! - **A concurrent add can land just after a move.** An add that sees the
 //!   bytes missing writes the right bytes and an `Added`. When that `Added`
 //!   has the same millisecond as the set-aside entry, or a clock behind it,
