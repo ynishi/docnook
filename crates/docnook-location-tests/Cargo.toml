@@ -1,0 +1,24 @@
+[package]
+name = "docnook-location-tests"
+description = "The contract tests of docnook's Location port: functions an adapter's own tests call"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme.workspace = true
+# Not published: it adds nothing to the API or the versions of the crates that
+# are. An adapter in this workspace uses it as a dev-dependency.
+publish = false
+
+[dependencies]
+bytes.workspace = true
+docnook-core.workspace = true
+thiserror.workspace = true
+# `join!` runs the calls of a concurrency check together; it needs no runtime.
+tokio = { workspace = true, features = ["macros"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }

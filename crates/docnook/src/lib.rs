@@ -190,10 +190,15 @@
 //! - When a verify has moved bytes and the entry that says so is not written
 //!   (the write failed or the process stopped), or the location failed while
 //!   it moved them, the bytes are kept under their name or under the set-aside
-//!   name and no entry says so. The next verify reports the document as
-//!   corrupt, missing or not stored, or, when no entry names it, does not list
-//!   it at all; nothing is lost, and adding the right bytes brings the document
-//!   back.
+//!   name, or under both, and no entry says so. The next verify reports the
+//!   document as corrupt (under both, a verify that sets aside finishes the
+//!   move), missing or not stored, or, when no entry names it, does not list it at all; nothing is
+//!   lost, and adding the right bytes brings the document back.
+//! - An entry whose write stopped midway can leave a half-written item. It is
+//!   read as an unreadable item (the mapper contract in [`domain`]), and the
+//!   record of that document stays partial (rule 9 of [`model`]): nothing
+//!   repairs or removes the item, and nothing else about the document is
+//!   lost.
 //!
 //! # What is deliberately absent
 //!

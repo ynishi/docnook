@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:d31adbf0dc6a1d4c8f1398c5d5b4d51380791c628a40b88084ae513b0258b2f5",
+      "link": "tests",
+      "name": "crates/docnook-location-tests/tests/memory.rs::s6_concurrent_set_asides_all_leave_the_name_clear",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796127466947,
+  "expires": null,
+  "frame": [
+    {
+      "address": "153cc9de5a7b61c18d6be50b0a03c7593b72f1be",
+      "hash": "sha256:dc258c1fdcd1ff30144c5d1d1abc75b650d5ddda515b865155eba5ca668009e7",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "12"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f1c0-3b2a-7c41-9d6e-5a8b2c4e7f10"
+    }
+  ],
+  "id": "01a2318a-26da-76a9-bae7-59d81ecc0443",
+  "kind": "decision",
+  "reason": "Read: the Location contract in app::port (observable guarantees only), rules 11 and 12 against it, V-24 and V-28..V-48 against the tests they name; specs 1-12 re-read against the model.",
+  "revision": "9d5665312edac5ad18af8ef6b068161c13e83aa8",
+  "seen": "sha256:2e36ae4bc3ad47340a9de3c80e2b14aa29c47fc711cdba5dfcdb02104b895459",
+  "seen_address": "76424dad15107378be10a8556869df7dc17480d5",
+  "subject": "01a2f3a0-1c45-7a45-8b45-c0de00000045",
+  "v": 1,
+  "verb": "approve"
+}
