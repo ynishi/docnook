@@ -4,10 +4,11 @@
 use bytes::Bytes;
 use thiserror::Error;
 
-use super::port::{Clock, Created, DigestError, Digester, Location, LocationError};
+use super::port::{Clock, Created, DigestError, Digester, Location, LocationError, Version};
 use crate::domain::{
-    Actor, Addition, ByteSize, Content, DocumentId, Entry, EntryError, EntryKind, FileName,
-    MediaType, Origin, Reason, Record, Recorded, TimeError, Uri,
+    Absence, Actor, Addition, ByteSize, Content, DocumentId, Entry, EntryError, EntryKind,
+    Expectation, FileName, Inspected, MediaType, Origin, ReadFinding, Reason, Record, Recorded,
+    TimeError, Unexpected, Uri,
 };
 
 /// What a client offers to add: the id it says the bytes have, the size it says
@@ -35,18 +36,8 @@ impl Upload {
     }
 }
 
-/// Whether the bytes under an id are intact. Only [`inspect`] makes one.
-enum InLocation {
-    /// Bytes are stored and they hash to the id.
-    Intact(Bytes),
-    /// Bytes are stored and they do not hash to the id.
-    Corrupt,
-    /// No bytes are stored under the id.
-    Missing,
-}
-
 /// Why [`inspect`] could not tell. Each use case turns it into its own error.
-enum InspectError {
+pub(super) enum InspectError {
     Digest(DigestError),
     Location(LocationError),
 }
@@ -65,19 +56,44 @@ impl From<LocationError> for InspectError {
 
 /// Whether the bytes stored under `id` are intact: the one place that compares
 /// what is stored with the name it is stored under.
-async fn inspect<L: Location, D: Digester>(
+///
+/// It makes one call to [`Location::bytes`], so that the [`Version`] it
+/// carries for corrupt bytes is the version of the bytes that were hashed.
+/// What the finding means is decided by
+/// [`ReadFinding::judge`], not here.
+pub(super) async fn inspect<L: Location, D: Digester>(
     location: &L,
     digester: &D,
     id: &DocumentId,
-) -> Result<InLocation, InspectError> {
-    let Some(bytes) = location.bytes(id).await? else {
-        return Ok(InLocation::Missing);
+) -> Result<Inspected<Bytes, Version>, InspectError> {
+    let Some(stored) = location.bytes(id).await? else {
+        return Ok(Inspected::Missing);
     };
+    let (bytes, version) = stored.into_parts();
     let actual = digester.digest(bytes.clone()).await?;
     if actual == *id {
-        Ok(InLocation::Intact(bytes))
+        Ok(Inspected::Intact(bytes))
     } else {
-        Ok(InLocation::Corrupt)
+        Ok(Inspected::Corrupt {
+            actual,
+            held: version,
+        })
+    }
+}
+
+/// What [`Library::get`] answers for a read of the bytes under the id of a
+/// document whose record says `content`: the table in the [`app`](super)
+/// module doc.
+fn fetched(finding: ReadFinding<Bytes, Version>, content: &Content) -> Fetched {
+    match finding {
+        ReadFinding::Healthy(bytes) => Fetched::Bytes(bytes),
+        ReadFinding::Absent(Absence::Missing(addition)) => Fetched::Missing(addition),
+        ReadFinding::Corrupt(corruption) => match corruption.expectation() {
+            Expectation::Stored(addition) => Fetched::Corrupt(addition),
+            Expectation::NotExpected(was) => Fetched::NotStored(was),
+        },
+        ReadFinding::Absent(Absence::NotStored(not_stored)) => Fetched::NotStored(not_stored),
+        ReadFinding::Unexpected(..) => Fetched::NotStored(content.clone()),
     }
 }
 
@@ -187,7 +203,7 @@ pub enum AddError {
     },
     /// The bytes stored under the id do not hash to it. They are not replaced
     /// and no entry was written. A corrupt object is set aside by verify, not
-    /// by add.
+    /// by add (rule 12 of the model); add again once it has been.
     #[error("the bytes stored under {id} do not hash to it")]
     CorruptInLocation {
         /// The id the stored bytes are under.
@@ -277,7 +293,8 @@ pub enum LinkError {
 pub enum RemoveError {
     /// The bytes stored under the id do not hash to it, so they are neither
     /// deleted nor recorded as removed. A corrupt object is set aside by
-    /// verify, not by remove.
+    /// verify, not by remove (rule 12 of the model); remove again once it has
+    /// been.
     #[error("the bytes stored under {id} do not hash to it")]
     Corrupt {
         /// The id the stored bytes are under.
@@ -316,9 +333,9 @@ impl From<InspectError> for RemoveError {
 /// doc.
 #[derive(Debug)]
 pub struct Library<L, C, D> {
-    location: L,
-    clock: C,
-    digester: D,
+    pub(super) location: L,
+    pub(super) clock: C,
+    pub(super) digester: D,
 }
 
 impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
@@ -386,28 +403,35 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
             actor.clone(),
             EntryKind::Origin(origin),
         )?;
-        let added_entry = if matches!(record.content(), Content::Stored(_)) {
-            None
-        } else {
-            Some(Entry::new(
+        let added_entry = match Expectation::of(record.content()) {
+            Expectation::Stored(_) => None,
+            Expectation::NotExpected(_) => Some(Entry::new(
                 claimed.clone(),
                 at,
                 actor,
                 EntryKind::Added(Addition::new(size, media_type, file_name)),
-            )?)
+            )?),
         };
 
-        let bytes_write = match inspect(&self.location, &self.digester, &claimed).await? {
-            InLocation::Intact(_) => BytesWrite::AlreadyIntact,
-            InLocation::Corrupt => return Err(AddError::CorruptInLocation { id: claimed }),
-            InLocation::Missing => {
+        let before = ReadFinding::judge(
+            inspect(&self.location, &self.digester, &claimed).await?,
+            record.content(),
+        );
+        let bytes_write = match before {
+            ReadFinding::Healthy(_) | ReadFinding::Unexpected(..) => BytesWrite::AlreadyIntact,
+            ReadFinding::Corrupt(_) => return Err(AddError::CorruptInLocation { id: claimed }),
+            ReadFinding::Absent(_) => {
                 let created = self.location.create_bytes(&claimed, bytes).await?;
-                match inspect(&self.location, &self.digester, &claimed).await? {
-                    InLocation::Intact(_) => match created {
+                let after = ReadFinding::judge(
+                    inspect(&self.location, &self.digester, &claimed).await?,
+                    record.content(),
+                );
+                match after {
+                    ReadFinding::Healthy(_) | ReadFinding::Unexpected(..) => match created {
                         Created::Created => BytesWrite::Written,
                         Created::AlreadyExists => BytesWrite::AlreadyIntact,
                     },
-                    InLocation::Corrupt | InLocation::Missing => {
+                    ReadFinding::Corrupt(_) | ReadFinding::Absent(_) => {
                         return Err(AddError::ReadBackMismatch { id: claimed });
                     }
                 }
@@ -448,14 +472,18 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
     /// See [`GetError`].
     pub async fn get(&self, id: &DocumentId) -> Result<Fetched, GetError> {
         let record = self.record(id).await?;
-        let Content::Stored(stored) = record.content() else {
-            return Ok(Fetched::NotStored(record.content().clone()));
-        };
-        Ok(match inspect(&self.location, &self.digester, id).await? {
-            InLocation::Intact(bytes) => Fetched::Bytes(bytes),
-            InLocation::Corrupt => Fetched::Corrupt(stored.clone()),
-            InLocation::Missing => Fetched::Missing(stored.clone()),
-        })
+        // When the record does not say the bytes are stored, every row of the
+        // table in the `app` module doc answers `NotStored` with the content
+        // whatever is read, so nothing is read. That is the table, not a second
+        // judgement: `a_get_that_does_not_read_agrees_with_the_table` checks it.
+        if let Expectation::NotExpected(content) = Expectation::of(record.content()) {
+            return Ok(Fetched::NotStored(content));
+        }
+        let inspected = inspect(&self.location, &self.digester, id).await?;
+        Ok(fetched(
+            ReadFinding::judge(inspected, record.content()),
+            record.content(),
+        ))
     }
 
     /// Every document that has bytes or entries in the location, in order, each
@@ -513,25 +541,26 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
         actor: Actor,
     ) -> Result<Removed, RemoveError> {
         let record = self.record(id).await?;
-        let in_location = inspect(&self.location, &self.digester, id).await?;
-        match (in_location, record.content()) {
-            (InLocation::Corrupt, _) => Err(RemoveError::Corrupt { id: id.clone() }),
-            (InLocation::Intact(_), Content::Stored(_) | Content::Absent) => {
+        let finding = ReadFinding::judge(
+            inspect(&self.location, &self.digester, id).await?,
+            record.content(),
+        );
+        match finding {
+            ReadFinding::Corrupt(_) => Err(RemoveError::Corrupt { id: id.clone() }),
+            ReadFinding::Healthy(_) | ReadFinding::Unexpected(Unexpected::Unrecorded, _) => {
                 self.write_removal(&record, reason, actor).await?;
                 self.location.delete_bytes(id).await?;
                 Ok(Removed::Removed(self.record(id).await?))
             }
-            (InLocation::Intact(_), Content::Removed(_)) => {
+            ReadFinding::Unexpected(Unexpected::UnfinishedRemoval(_), _) => {
                 self.location.delete_bytes(id).await?;
                 Ok(Removed::Completed(record))
             }
-            (InLocation::Missing, Content::Stored(_)) => {
+            ReadFinding::Absent(Absence::Missing(_)) => {
                 self.write_removal(&record, reason, actor).await?;
                 Ok(Removed::Removed(self.record(id).await?))
             }
-            (InLocation::Missing, Content::Removed(_) | Content::Absent) => {
-                Ok(Removed::NothingToRemove(record))
-            }
+            ReadFinding::Absent(Absence::NotStored(_)) => Ok(Removed::NothingToRemove(record)),
         }
     }
 
@@ -544,10 +573,8 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
         actor: Actor,
     ) -> Result<Record, LinkError> {
         let record = self.record(id).await?;
-        if !matches!(record.content(), Content::Stored(_)) {
-            return Err(LinkError::NotStored {
-                content: record.content().clone(),
-            });
+        if let Expectation::NotExpected(content) = Expectation::of(record.content()) {
+            return Err(LinkError::NotStored { content });
         }
         let at = record.next_at(self.clock.now())?;
         let entry = Entry::new(id.clone(), at, actor, kind)?;
@@ -572,5 +599,106 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
         )?;
         self.location.append(&entry).await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::{Decoded, MediaType, Timestamp};
+
+    fn id(n: u8) -> DocumentId {
+        DocumentId::from_bytes([n; 32])
+    }
+
+    fn content_of(kinds: Vec<EntryKind>) -> Content {
+        let items = kinds.into_iter().enumerate().map(|(i, kind)| {
+            Decoded::Entry(
+                Entry::new(
+                    id(1),
+                    Timestamp::from_unix_millis(i64::try_from(i).expect("fits")),
+                    Actor::new("a").expect("valid actor"),
+                    kind,
+                )
+                .expect("well formed"),
+            )
+        });
+        Record::fold(id(1), items).content().clone()
+    }
+
+    fn added() -> EntryKind {
+        EntryKind::Added(Addition::new(
+            ByteSize::new(5),
+            MediaType::new("text/plain").expect("valid media type"),
+            None,
+        ))
+    }
+
+    fn removed() -> EntryKind {
+        EntryKind::Removed(Reason::new("gone").expect("valid reason"))
+    }
+
+    fn set_aside() -> EntryKind {
+        EntryKind::SetAside { actual: id(9) }
+    }
+
+    fn every_inspection() -> Vec<Inspected<Bytes, Version>> {
+        vec![
+            Inspected::Intact(Bytes::from_static(b"bytes")),
+            Inspected::Corrupt {
+                actual: id(7),
+                held: Version::new(vec![1_u8]),
+            },
+            Inspected::Missing,
+        ]
+    }
+
+    #[test]
+    fn a_get_that_does_not_read_agrees_with_the_table() {
+        // When the record does not say the bytes are stored, reading and judging
+        // gives `NotStored` with the content for every observation, which is
+        // what `get` answers without reading.
+        let contents = [
+            content_of(vec![]),
+            content_of(vec![added(), removed()]),
+            content_of(vec![removed()]),
+            content_of(vec![added(), set_aside()]),
+            content_of(vec![set_aside()]),
+            content_of(vec![added(), set_aside(), removed()]),
+        ];
+        for content in contents {
+            assert!(matches!(
+                Expectation::of(&content),
+                Expectation::NotExpected(_)
+            ));
+            for inspected in every_inspection() {
+                let judged = ReadFinding::judge(inspected.clone(), &content);
+                assert_eq!(
+                    fetched(judged, &content),
+                    Fetched::NotStored(content.clone()),
+                    "{inspected:?} under {content:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_table_of_get_for_a_stored_content() {
+        let content = content_of(vec![added()]);
+        let Content::Stored(addition) = &content else {
+            panic!("unexpected {content:?}");
+        };
+        let answers: Vec<Fetched> = every_inspection()
+            .into_iter()
+            .map(|inspected| fetched(ReadFinding::judge(inspected, &content), &content))
+            .collect();
+        assert_eq!(
+            answers,
+            vec![
+                Fetched::Bytes(Bytes::from_static(b"bytes")),
+                Fetched::Corrupt(addition.clone()),
+                Fetched::Missing(addition.clone()),
+            ]
+        );
     }
 }

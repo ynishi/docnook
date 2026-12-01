@@ -120,6 +120,33 @@ impl Removal {
     }
 }
 
+/// A set-aside: the fact that bytes that did not match the document's name were
+/// moved out of the way, and what was stored before.
+///
+/// Only a fold makes one.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SetAsideNote {
+    set_aside: Recorded<DocumentId>,
+    was: Option<Recorded<Addition>>,
+}
+
+impl SetAsideNote {
+    /// The set-aside itself: the id the moved bytes hash to, and when and by
+    /// whom it was recorded.
+    #[must_use]
+    pub fn set_aside(&self) -> &Recorded<DocumentId> {
+        &self.set_aside
+    }
+
+    /// What was stored when the set-aside took effect, or `None` when no add
+    /// had been seen. A removal that came before is not here: a set-aside
+    /// after a removal changes nothing.
+    #[must_use]
+    pub fn was(&self) -> Option<&Recorded<Addition>> {
+        self.was.as_ref()
+    }
+}
+
 /// The state of a document's bytes.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Content {
@@ -130,6 +157,9 @@ pub enum Content {
     /// The bytes were removed. A removal that follows another is not shown
     /// here; the first one is.
     Removed(Removal),
+    /// The bytes under the name did not match it and were set aside. A
+    /// set-aside that follows another is not shown here; the first one is.
+    SetAside(SetAsideNote),
 }
 
 /// Whether the record accounts for everything that was stored.
@@ -170,6 +200,7 @@ pub struct Record {
     content: Content,
     additions: Vec<Recorded<Addition>>,
     removals: Vec<Recorded<Reason>>,
+    set_asides: Vec<Recorded<DocumentId>>,
     origins: Vec<Recorded<Origin>>,
     links: Vec<Uri>,
     unknown: Vec<Entry>,
@@ -205,6 +236,7 @@ impl Record {
         let mut content = Content::Absent;
         let mut additions: Vec<Recorded<Addition>> = Vec::new();
         let mut removals: Vec<Recorded<Reason>> = Vec::new();
+        let mut set_asides: Vec<Recorded<DocumentId>> = Vec::new();
         let mut origins: Vec<Recorded<Origin>> = Vec::new();
         let mut links: Vec<Uri> = Vec::new();
         let mut unknown: Vec<Entry> = Vec::new();
@@ -233,8 +265,11 @@ impl Record {
                         });
                     }
                     let recorded = Recorded::new(at, actor, addition.clone());
-                    if matches!(content, Content::Absent | Content::Removed(_)) {
-                        content = Content::Stored(recorded.clone());
+                    match &content {
+                        Content::Stored(_) => {}
+                        Content::Absent | Content::Removed(_) | Content::SetAside(_) => {
+                            content = Content::Stored(recorded.clone());
+                        }
                     }
                     additions.push(recorded);
                 }
@@ -265,7 +300,32 @@ impl Record {
                                 was: None,
                             });
                         }
+                        Content::SetAside(note) => {
+                            content = Content::Removed(Removal {
+                                removal: recorded,
+                                was: note.was.clone(),
+                            });
+                        }
                         Content::Removed(_) => {}
+                    }
+                }
+                EntryKind::SetAside { actual } => {
+                    let recorded = Recorded::new(at, actor, actual.clone());
+                    set_asides.push(recorded.clone());
+                    match &content {
+                        Content::Stored(stored) => {
+                            content = Content::SetAside(SetAsideNote {
+                                set_aside: recorded,
+                                was: Some(stored.clone()),
+                            });
+                        }
+                        Content::Absent => {
+                            content = Content::SetAside(SetAsideNote {
+                                set_aside: recorded,
+                                was: None,
+                            });
+                        }
+                        Content::Removed(_) | Content::SetAside(_) => {}
                     }
                 }
                 EntryKind::Unknown { .. } => {
@@ -281,6 +341,7 @@ impl Record {
             content,
             additions,
             removals,
+            set_asides,
             origins,
             links,
             unknown,
@@ -324,6 +385,14 @@ impl Record {
     #[must_use]
     pub fn removals(&self) -> &[Recorded<Reason>] {
         &self.removals
+    }
+
+    /// Every set-aside, in order: the id each set of moved bytes hashes to,
+    /// including those that came after a removal or another set-aside, which
+    /// do not change the content.
+    #[must_use]
+    pub fn set_asides(&self) -> &[Recorded<DocumentId>] {
+        &self.set_asides
     }
 
     /// Every origin, in order.
@@ -697,6 +766,159 @@ mod tests {
             Content::Stored(s) => assert_eq!(s.at(), &Timestamp::from_unix_millis(1)),
             other => panic!("unexpected {other:?}"),
         }
+    }
+
+    // ---- set-asides: one test for each row of the fold's table ----
+
+    fn set_aside(ms: i64, who: &str, actual: u8) -> Decoded {
+        item(entry(ms, who, EntryKind::SetAside { actual: id(actual) }))
+    }
+
+    fn set_aside_note(r: &Record) -> &SetAsideNote {
+        match r.content() {
+            Content::SetAside(note) => note,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    fn set_aside_ids(r: &Record) -> Vec<DocumentId> {
+        r.set_asides()
+            .iter()
+            .map(|set_aside| set_aside.value().clone())
+            .collect()
+    }
+
+    #[test]
+    fn a_set_aside_with_nothing_added_has_no_previous_content() {
+        let r = fold(vec![set_aside(1, "a", 9)]);
+        let note = set_aside_note(&r);
+        assert_eq!(note.set_aside().value(), &id(9));
+        assert_eq!(note.set_aside().at(), &at(1));
+        assert_eq!(note.set_aside().actor().as_str(), "a");
+        assert_eq!(note.was(), None);
+        assert_eq!(set_aside_ids(&r), [id(9)]);
+    }
+
+    #[test]
+    fn a_set_aside_after_an_add_keeps_what_was_stored() {
+        let r = fold(vec![add(1, "a", 10), set_aside(2, "b", 9)]);
+        let note = set_aside_note(&r);
+        assert_eq!(note.set_aside().actor().as_str(), "b");
+        let was = note.was().expect("something was stored");
+        assert_eq!(was.value().size().get(), 10);
+        assert_eq!(was.at(), &at(1));
+    }
+
+    #[test]
+    fn a_set_aside_after_a_removal_changes_nothing_but_the_list_of_set_asides() {
+        let r = fold(vec![
+            add(1, "a", 10),
+            remove(2, "a", "gone"),
+            set_aside(3, "a", 9),
+        ]);
+        match r.content() {
+            Content::Removed(removal) => {
+                assert_eq!(removal.removal().value().as_str(), "gone");
+                assert!(removal.was().is_some());
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(set_aside_ids(&r), [id(9)]);
+
+        let r = fold(vec![remove(1, "a", "gone"), set_aside(2, "a", 9)]);
+        assert!(matches!(r.content(), Content::Removed(_)));
+        assert_eq!(r.set_asides().len(), 1);
+    }
+
+    #[test]
+    fn a_set_aside_after_a_set_aside_keeps_showing_the_first() {
+        let r = fold(vec![
+            add(1, "a", 10),
+            set_aside(2, "a", 8),
+            set_aside(3, "b", 9),
+        ]);
+        let note = set_aside_note(&r);
+        assert_eq!(note.set_aside().value(), &id(8));
+        assert_eq!(note.set_aside().at(), &at(2));
+        assert_eq!(note.was().expect("stored").value().size().get(), 10);
+        assert_eq!(set_aside_ids(&r), [id(8), id(9)]);
+    }
+
+    #[test]
+    fn an_add_after_a_set_aside_is_stored_again() {
+        let r = fold(vec![add(1, "a", 10), set_aside(2, "a", 9), add(3, "b", 10)]);
+        match r.content() {
+            Content::Stored(s) => {
+                assert_eq!(s.at(), &at(3));
+                assert_eq!(s.actor().as_str(), "b");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(r.additions().len(), 2);
+        assert_eq!(set_aside_ids(&r), [id(9)]);
+
+        let r = fold(vec![set_aside(1, "a", 9), add(2, "a", 10)]);
+        assert_eq!(stored_size(&r), Some(10));
+    }
+
+    #[test]
+    fn a_removal_after_a_set_aside_is_removed_with_what_was_stored_before_it() {
+        let r = fold(vec![
+            add(1, "a", 10),
+            set_aside(2, "a", 9),
+            remove(3, "b", "gone"),
+        ]);
+        match r.content() {
+            Content::Removed(removal) => {
+                assert_eq!(removal.removal().actor().as_str(), "b");
+                let was = removal.was().expect("something was stored");
+                assert_eq!(was.value().size().get(), 10);
+                assert_eq!(was.at(), &at(1));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(set_aside_ids(&r), [id(9)]);
+    }
+
+    #[test]
+    fn a_removal_after_a_set_aside_of_nothing_has_no_previous_content() {
+        let r = fold(vec![set_aside(1, "a", 9), remove(2, "a", "gone")]);
+        match r.content() {
+            Content::Removed(removal) => assert_eq!(removal.was(), None),
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_set_aside_is_not_a_partial_record_and_is_not_a_conflict() {
+        let r = fold(vec![add(1, "a", 10), set_aside(2, "a", 9)]);
+        assert_eq!(r.completeness(), Completeness::Complete);
+        assert!(r.conflicts().is_empty());
+        assert!(r.unknown().is_empty());
+    }
+
+    #[test]
+    fn a_set_aside_counts_in_last_at_and_next_at() {
+        let r = fold(vec![add(10, "a", 1), set_aside(40, "a", 9)]);
+        assert_eq!(r.last_at(), Some(&at(40)));
+        assert_eq!(r.next_at(at(20)), Ok(at(41)));
+    }
+
+    #[test]
+    fn at_the_same_instant_and_actor_a_set_aside_comes_after_a_removal_and_before_an_unknown_kind()
+    {
+        // One actor, one millisecond: the order of the kinds decides. A
+        // removal first, then the set-aside, which changes nothing.
+        let r = fold(vec![set_aside(1, "a", 9), remove(1, "a", "gone")]);
+        assert!(matches!(r.content(), Content::Removed(_)));
+        // The add comes first, so the set-aside takes effect on it.
+        let r = fold(vec![set_aside(1, "a", 9), add(1, "a", 3)]);
+        assert!(matches!(r.content(), Content::SetAside(_)));
+        assert!(set_aside_note(&r).was().is_some());
+        // An unknown entry of the same time and actor sorts after it.
+        let future = unknown_entry(1, "a", "future", &[1]);
+        let set = entry(1, "a", EntryKind::SetAside { actual: id(9) });
+        assert!(set < future);
     }
 
     // ---- additions and removals ----
