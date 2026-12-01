@@ -41,8 +41,16 @@ and this project adheres to
 - Rule 12 of `docnook::model`: bytes that do not hash to their name are set
   aside, never deleted or overwritten, and an add of the right bytes restores
   the document.
+- `docnook-location-tests`, a crate that is not published: one function per
+  guarantee of the `Location` contract, run against `MemoryLocation` and meant
+  for every adapter's tests.
 
 ### Changed
 
 - `Location::bytes` returns the bytes together with a `Version` of the stored
   object.
+- The contract of `Location` states only what a caller can observe: what each
+  method guarantees, what it does not promise while other calls run, and what
+  may be left when a call stops midway. How a place keeps it is the adapter's
+  choice. A `Version` now promises the same content for the same mark, and the
+  same mark for bytes that were not written again.
