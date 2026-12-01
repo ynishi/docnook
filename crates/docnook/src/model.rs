@@ -34,6 +34,8 @@
 //!   decided by the credential, never by an argument.
 //! - **Verify**: checking what is stored against what should be stored, per
 //!   location.
+//! - **Set aside**: to move bytes that do not hash to the name they are stored
+//!   under to where that name does not reach, keeping them whole. Rule 12.
 //!
 //! # The model
 //!
@@ -46,6 +48,7 @@
 //!              | by hand
 //!   link       add(uri) | remove(uri)
 //!   removed    the bytes were deleted, and why
+//!   set aside  bytes that did not match their name were moved out of its way
 //! Record     fold of a document's entries, in order
 //! ```
 //!
@@ -92,11 +95,24 @@
 //! 11. Bytes are accepted only when they match the id and the size they were
 //!     offered under, and an add succeeds only when the bytes read back from
 //!     the location hash to that id. Bytes already in a location are never
-//!     replaced. Bytes that do not hash to their id are not handed to a
-//!     reader. Owner: the use cases,
-//!     [`Library`](docnook_core::app::Library); never replacing is also the
-//!     contract of the port,
+//!     replaced; taking bytes off their name is rule 12 and nothing else. Bytes
+//!     that do not hash to their id are not handed to a reader. Owner: the use
+//!     cases, [`Library`](docnook_core::app::Library); never replacing is also
+//!     the contract of the port,
 //!     [`Location::create_bytes`](docnook_core::app::Location::create_bytes).
+//! 12. Bytes that a verify finds under a name they do not hash to are set aside:
+//!     moved to where the name does not reach, and only while they are still
+//!     what was read. They are not deleted and nothing is written over them,
+//!     and an entry saying so is written only when they were moved. A document
+//!     whose bytes were set aside comes back when the right bytes are added.
+//!     Owner: the use case
+//!     [`Library::verify`](docnook_core::app::Library::verify), which decides
+//!     what is moved and writes the entry; the port,
+//!     [`Location::set_aside`](docnook_core::app::Location::set_aside), which
+//!     moves only if the bytes are unchanged since they were read; and the
+//!     fold,
+//!     [`Record::fold`](docnook_core::domain::Record::fold), which says what
+//!     the entry does to the record.
 //!
 //! A decided exception: a document keeps a natural key. A document has no
 //! surrogate key, no number or random id that stands for it; the SHA-256 of

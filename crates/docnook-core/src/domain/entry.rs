@@ -92,6 +92,17 @@ pub enum EntryKind {
     LinkRemoved(Uri),
     /// The bytes were removed, for the reason given.
     Removed(Reason),
+    /// In this location, bytes that did not match the name they were stored
+    /// under were set aside: moved, whole, to where the name does not reach.
+    /// `actual` is the id those bytes hash to.
+    ///
+    /// The statement is about the location the entry is kept in (rule 8 of the
+    /// model), and it is written only by a verify that moved the bytes
+    /// (rule 12).
+    SetAside {
+        /// The id the set-aside bytes hash to.
+        actual: DocumentId,
+    },
     /// A kind this version does not know, kept whole so that it is passed on.
     ///
     /// The payload is opaque: it is compared as bytes and never read.
@@ -282,6 +293,7 @@ mod tests {
             EntryKind::LinkAdded(uri("a:x")),
             EntryKind::LinkRemoved(uri("a:x")),
             EntryKind::Removed(Reason::new("r").expect("valid")),
+            EntryKind::SetAside { actual: id(2) },
             EntryKind::Unknown {
                 kind: UnknownKind::new("k").expect("valid"),
                 payload: Vec::new(),

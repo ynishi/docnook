@@ -65,7 +65,11 @@
 //!            found in its notes)
 //!   stored   what each location lists
 //!   level    exists | content (read everything, hash it) | sample
-//!   answer   per location: missing, corrupt, orphaned, and the level run
+//!   answer   per location, a line for each document it lists: healthy,
+//!            missing, corrupt, a size that differs, bytes the record does not
+//!            say are stored, or not checked; and the level run
+//!   set aside  when asked, the bytes a read proved corrupt are moved out of
+//!            the name's way (rule 12 of `model`), never deleted
 //! ```
 //!
 //! - A write is acknowledged only when it is durable. There is no background
@@ -80,8 +84,8 @@
 //!   identity.
 //! - "It is listed" and "its bytes still hash to its name" are different
 //!   facts. Verify says which of the two it established.
-//! - A corrupt object is set aside, not deleted. It is repaired only from a
-//!   copy in another location that hashes correctly.
+//! - A corrupt object is set aside, not deleted (rule 12 of [`model`]). It is
+//!   repaired only from a copy in another location that hashes correctly.
 //! - Deleting is a separate permission. A credential without it cannot remove
 //!   a document, and a removal leaves an entry saying so.
 //! - Whether the service is running and whether the documents are intact are
@@ -92,7 +96,7 @@
 //!
 //! - The words and the rules of the model: [`model`].
 //! - The types of the model: [`domain`].
-//! - The use cases (add, get, record, list, link, unlink, remove) and the ports
+//! - The use cases (add, get, record, list, link, unlink, remove, verify) and the ports
 //!   they need (`Location`, `Clock`, `Digester`): [`app`].
 //! - The adapters behind those ports: [`infra`].
 //!
@@ -132,6 +136,11 @@
 //!   a different record: an entry that was unknown takes its place in the order
 //!   by its kind, which can differ from its place before. The order is in
 //!   [`domain`].
+//! - A version can add a variant to `EntryKind` and to `Content` (the kind
+//!   `set_aside` and the state `SetAside` came this way), so a `match` on
+//!   either that lists every variant stops compiling. An earlier version
+//!   carries an entry of kind `set_aside` as an unknown entry, and a store
+//!   written by a later version stays readable by it, as a partial record.
 //! - Two unknown entries, or two unreadable items, are the same when their
 //!   stored bytes are the same. The same fact written in two encodings counts
 //!   twice.
@@ -155,10 +164,10 @@
 //! - Entries that one actor wrote in the same millisecond and that are equal in
 //!   every part count as one.
 //! - When two writers do opposite things in the same millisecond (add and
-//!   remove a link, add and remove the bytes), which one wins is decided by
-//!   the order of entries rather than by which was written first: for two
-//!   writers, by their actor names; for one writer, by the kind of entry. See
-//!   [`domain`].
+//!   remove a link, add and remove the bytes, add and set aside), which one
+//!   wins is decided by the order of entries rather than by which was written
+//!   first: for two writers, by their actor names; for one writer, by the kind
+//!   of entry. See [`domain`].
 //!
 //! Others follow from appending without coordination and from not deleting a
 //! corrupt object:
@@ -169,8 +178,22 @@
 //!   document answers that the bytes are missing, a verify finds it as missing,
 //!   and adding the same bytes again restores it.
 //! - A document whose stored bytes are corrupt is refused by both add and
-//!   remove, because a corrupt object is neither replaced nor deleted; it is
-//!   set aside only by verify.
+//!   remove, because a corrupt object is neither replaced nor deleted, until a
+//!   verify sets it aside (rule 12 of [`model`]); then add and remove go on as
+//!   they do for a document that is not stored.
+//! - A verify judges a document against its record read before and after it
+//!   looked at the bytes, and looks once more when the two differ. A document
+//!   that changes after that can still be reported as missing, or as bytes the
+//!   record does not say are stored (an add in progress looks like this too);
+//!   one that keeps changing is not checked. A verify only reports these and
+//!   moves nothing for them.
+//! - When a verify has moved bytes and the entry that says so is not written
+//!   (the write failed or the process stopped), or the location failed while
+//!   it moved them, the bytes are kept under their name or under the set-aside
+//!   name and no entry says so. The next verify reports the document as
+//!   corrupt, missing or not stored, or, when no entry names it, does not list
+//!   it at all; nothing is lost, and adding the right bytes brings the document
+//!   back.
 //!
 //! # What is deliberately absent
 //!

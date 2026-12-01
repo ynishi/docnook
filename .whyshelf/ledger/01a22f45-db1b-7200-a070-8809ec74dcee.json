@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:22b9f66fe72de7bf943143e08e8ac7ffabd46fdec428e93d3bfd1c1f57d7b525",
+      "link": "tests",
+      "name": "crates/docnook-core/src/domain/record.rs::tests::an_add_after_a_set_aside_is_stored_again",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796089436674,
+  "expires": null,
+  "frame": [
+    {
+      "address": "153cc9de5a7b61c18d6be50b0a03c7593b72f1be",
+      "hash": "sha256:dc258c1fdcd1ff30144c5d1d1abc75b650d5ddda515b865155eba5ca668009e7",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "12"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f1c0-3b2a-7c41-9d6e-5a8b2c4e7f10"
+    }
+  ],
+  "id": "01a22f45-db1b-7200-a070-8809ec74dcee",
+  "kind": "decision",
+  "reason": "Read: rule 12 in docnook::model and its pointer from rule 11, SPEC-12 against rule 12, each of V-19..V-27 against the test it names; specs 1-11 re-read against the model with the new rule.",
+  "revision": "3acc638cd22a933fe9a6c80fcb1e4aa748ba3961",
+  "seen": "sha256:b7427249af0fd7c2b436eacc8ead7f8aae05899c0411c734f8c2e21338238c67",
+  "seen_address": "f118fb06d59ad6d41f6dac6dcd6cfc5703642249",
+  "subject": "01a2f1c0-3e68-74c9-9b8e-d2a304c2f598",
+  "v": 1,
+  "verb": "approve"
+}

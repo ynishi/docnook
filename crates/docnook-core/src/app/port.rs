@@ -15,7 +15,7 @@ use std::future::Future;
 use bytes::Bytes;
 use thiserror::Error;
 
-use crate::domain::{Decoded, DocumentId, Entry, Timestamp};
+use crate::domain::{ByteSize, Decoded, DocumentId, Entry, Timestamp};
 
 /// What [`Location::create_bytes`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +24,78 @@ pub enum Created {
     Created,
     /// There were bytes under the id already, and they were left as they were.
     AlreadyExists,
+}
+
+/// A mark of the bytes a location held when they were read: the same mark
+/// means the same stored object.
+///
+/// The location decides what is inside (a sequence number, an entity tag) and
+/// nothing outside reads it: it is kept as it was handed out, compared for
+/// equality, and given back to [`Location::set_aside`]. Two reads of bytes that
+/// were not written again carry equal versions, and bytes that were deleted and
+/// written again carry another.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Version(Bytes);
+
+impl Version {
+    /// Wraps the mark a location chose.
+    #[must_use]
+    pub fn new(token: impl Into<Bytes>) -> Self {
+        Self(token.into())
+    }
+
+    /// The mark as the location wrote it, for the location to read back.
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+/// What [`Location::bytes`] read: the bytes under an id, and the [`Version`]
+/// they had when they were read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stored {
+    bytes: Bytes,
+    version: Version,
+}
+
+impl Stored {
+    /// Gathers the bytes that were read and the version they had.
+    #[must_use]
+    pub fn new(bytes: Bytes, version: Version) -> Self {
+        Self { bytes, version }
+    }
+
+    /// The bytes.
+    #[must_use]
+    pub fn bytes(&self) -> &Bytes {
+        &self.bytes
+    }
+
+    /// The version the bytes had when they were read.
+    #[must_use]
+    pub fn version(&self) -> &Version {
+        &self.version
+    }
+
+    /// The bytes and their version.
+    #[must_use]
+    pub fn into_parts(self) -> (Bytes, Version) {
+        (self.bytes, self.version)
+    }
+}
+
+/// What [`Location::set_aside`] did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetAsideOutcome {
+    /// The bytes under the id had the version that was given, and were moved
+    /// out of the way of the name.
+    Moved,
+    /// The bytes under the id had another version: they were written again
+    /// since they were read. Nothing was moved.
+    Changed,
+    /// There were no bytes under the id. Nothing was moved.
+    Gone,
 }
 
 /// One place that keeps the bytes of documents and the entries about them
@@ -51,12 +123,39 @@ pub trait Location: Send + Sync {
         bytes: Bytes,
     ) -> impl Future<Output = Result<Created, LocationError>> + Send;
 
-    /// The bytes stored under `id`, or `None` when there are none. It returns
-    /// what is stored, intact or not.
+    /// The bytes stored under `id` with the [`Version`] they have, or `None`
+    /// when there are none. It returns what is stored, intact or not, and the
+    /// version belongs to what was returned: one call, so that the bytes and
+    /// their version cannot come from two different objects.
     fn bytes(
         &self,
         id: &DocumentId,
-    ) -> impl Future<Output = Result<Option<Bytes>, LocationError>> + Send;
+    ) -> impl Future<Output = Result<Option<Stored>, LocationError>> + Send;
+
+    /// How long the bytes stored under `id` are, or `None` when there are
+    /// none, without reading them.
+    fn size(
+        &self,
+        id: &DocumentId,
+    ) -> impl Future<Output = Result<Option<ByteSize>, LocationError>> + Send;
+
+    /// Moves the bytes under `id` out of the way of the name, only when they
+    /// still have `version`: the version they had when they were read.
+    ///
+    /// Comparing the version and moving are one operation of the place, not a
+    /// check followed by a move, so that bytes written again after they were
+    /// read are never the ones moved (rule 12 of the model). The bytes are not
+    /// deleted, not changed and not written over anything: they are kept
+    /// whole under a name the adapter makes from `id` and `version`, which
+    /// holds only that one object, since one version names one object. After a
+    /// [`SetAsideOutcome::Moved`], [`Location::bytes`] and [`Location::size`]
+    /// answer `None` for `id`, and [`Location::documents`] does not list it
+    /// for its bytes.
+    fn set_aside(
+        &self,
+        id: &DocumentId,
+        version: &Version,
+    ) -> impl Future<Output = Result<SetAsideOutcome, LocationError>> + Send;
 
     /// Deletes the bytes stored under `id`. It succeeds when there are none.
     fn delete_bytes(
