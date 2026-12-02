@@ -53,4 +53,20 @@ jobs:
           tool: cargo-deny
       - run: just shelf-install
       - run: just check
+      # The GCS adapter's contract tests against an emulator of the JSON API. `just check`
+      # runs them too and they skip there, since the variable is not set; this is the step
+      # that sets it. The emulator speaks plain HTTP.
+      - name: Start the emulator of Google Cloud Storage
+        run: |
+          docker run -d --name fake-gcs -p 4443:4443 \
+            fsouza/fake-gcs-server:1.56.1 -scheme http -public-host localhost:4443
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:4443/storage/v1/b >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs fake-gcs
+          exit 1
+      - run: just test-gcs
+        env:
+          DOCNOOK_TEST_GCS_ENDPOINT: http://localhost:4443
 

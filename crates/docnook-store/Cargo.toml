@@ -1,0 +1,45 @@
+[package]
+name = "docnook-store"
+description = "Places that keep docnook's bytes and entries: adapters of the Location port for object stores, and the stored form they share"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme.workspace = true
+# Not published for now: whether it is, is decided before a server depends on
+# it. The heavy dependencies (the cloud SDKs) are kept in this crate and out
+# of `docnook-core`.
+publish = false
+
+[dependencies]
+docnook-core.workspace = true
+bytes.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+hex = "0.4.3"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = { version = "1.0.145", features = ["raw_value"] }
+# `sync` for the lock of the single-writer place, `time` for the bound on
+# waiting for it; neither needs a runtime started by this crate.
+tokio = { workspace = true, features = ["sync", "time"] }
+aws-config = { version = "1.13.0", default-features = false, features = ["rt-tokio", "default-https-client", "behavior-version-latest"] }
+aws-sdk-s3 = { version = "1.160.0", default-features = false, features = ["rt-tokio", "default-https-client", "behavior-version-latest"] }
+# GCS: the JSON API over HTTP, which the official storage crate does not offer for
+# delete, list and rewrite (those are gRPC only there). Credentials come from the
+# official auth crate.
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls"] }
+google-cloud-auth = { version = "1.19.0", default-features = false, features = ["default-rustls-provider"] }
+http = "1.3.1"
+
+[dev-dependencies]
+docnook-location-tests = { path = "../docnook-location-tests" }
+aws-sdk-s3 = { version = "1.160.0", default-features = false, features = ["rt-tokio", "default-https-client", "behavior-version-latest", "test-util"] }
+aws-smithy-mocks = "0.3.0"
+aws-smithy-runtime-api = "1.22.1"
+aws-smithy-types = "1.9.5"
+md-5 = "0.10.6"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time", "sync"] }

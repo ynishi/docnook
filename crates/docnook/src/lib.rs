@@ -98,19 +98,25 @@
 //! - The types of the model: [`domain`].
 //! - The use cases (add, get, record, list, link, unlink, remove, verify) and the ports
 //!   they need (`Location`, `Clock`, `Digester`): [`app`].
-//! - The adapters behind those ports: [`infra`].
+//! - The adapters behind those ports: [`infra`] for the ones that need nothing
+//!   from outside, and the crate `docnook-store` for the places that are
+//!   object stores (Amazon S3, Backblaze B2, Google Cloud Storage), with the
+//!   stored form they share.
 //!
 //! # Layers
 //!
 //! ```text
 //! docnook (lib, and the command with `cli`) ──> docnook-core
+//! docnook-store (the places: S3, B2, GCS) ────> docnook-core
 //!
 //! docnook-core:   infra ──> app ──> domain
 //! ```
 //!
 //! `domain` is pure: it never touches storage, the network or the clock.
 //! `app` reaches the outside world only through its ports. `infra` implements
-//! them. The service that is hosted for others is a package of its own,
+//! them. `docnook-store` implements the same port for the object stores and
+//! keeps the cloud SDK and its HTTP stack out of the core; this crate does not
+//! re-export it. The service that is hosted for others is a package of its own,
 //! `docnook-server`; the command a user runs locally, including the MCP
 //! server that speaks over standard input and output and moves files between
 //! the local disk and the hosted service, is this package's binary.
@@ -199,6 +205,24 @@
 //!   record of that document stays partial (rule 9 of [`model`]): nothing
 //!   repairs or removes the item, and nothing else about the document is
 //!   lost.
+//!
+//! The places differ in what they can promise, and an adapter is given the
+//! `Location` trait only under conditions it states in its own doc (the crate
+//! `docnook-store`, whose crate doc holds the details):
+//!
+//! - A bucket of Backblaze B2 has no conditional write, so its adapter orders
+//!   the writes of one process with locks and needs that process to be the only
+//!   one that writes under its prefix. Two writers can both be told they stored
+//!   the same bytes, or both took the same bytes off a name. B2 documents no
+//!   read-after-write guarantee either, so a reader in another process may not
+//!   see a write that has returned.
+//! - A bucket of S3 or of B2 takes one request for an upload, which holds at
+//!   most 5 GiB; larger bytes are refused and nothing is written.
+//! - A bucket that keeps earlier versions of what is deleted is refused for S3
+//!   and for Google Cloud Storage, since a deleted object would still be
+//!   readable and a removal would not hold; so is a Google Cloud Storage bucket
+//!   that keeps what is deleted for a while (soft delete, which a new bucket has
+//!   for seven days until its retention is set to 0).
 //!
 //! # What is deliberately absent
 //!

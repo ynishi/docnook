@@ -10,6 +10,15 @@
 
 preset = "recommended"
 
+[rules.no-unwrap-expect]
+# The stand-in of the S3 API (`#[cfg(test)]` in its crate) is test code, but it sits in a
+# file of its own, and arch-lint reads each file on its own and cannot see the attribute
+# on the `mod` line in another one. A failed `expect` there is a failed test.
+exclude_files = [
+    "crates/docnook-store/src/fake_s3.rs",
+    "crates/docnook-store/src/fake_gcs.rs",
+]
+
 [rules.no-sync-io]
 # The code runs on an async runtime (tokio), where blocking I/O stalls the
 # runtime's threads, so it is refused.
@@ -26,6 +35,25 @@ paths = ["crates/docnook-core/src/app/**"]
 [[scopes]]
 name = "infra"
 paths = ["crates/docnook-core/src/infra/**"]
+
+# The parts of `docnook-store`. `form` is the stored form every adapter shares; it knows no
+# provider and no client. `wire` is what the adapters over the S3 API have in common and is
+# not an adapter. `s3`, `b2` and `gcs` are the adapters; the tests of each live in its own folder.
+[[scopes]]
+name = "store-form"
+paths = ["crates/docnook-store/src/form.rs"]
+
+[[scopes]]
+name = "store-s3"
+paths = ["crates/docnook-store/src/s3.rs", "crates/docnook-store/src/s3/**"]
+
+[[scopes]]
+name = "store-b2"
+paths = ["crates/docnook-store/src/b2.rs", "crates/docnook-store/src/b2/**"]
+
+[[scopes]]
+name = "store-gcs"
+paths = ["crates/docnook-store/src/gcs.rs", "crates/docnook-store/src/gcs/**"]
 
 # Top layer first. infra may use app and domain, app may use domain, domain uses neither.
 # Set `adjacent_only = true` to also forbid infra reaching past app straight into domain.
@@ -65,3 +93,42 @@ deny = [
     "tokio", "tokio::**",
 ]
 message = "app reaches the outside world through its ports; implement them in infra."
+
+[[restrict-use]]
+name = "store-form-knows-no-provider"
+scope = "store-form"
+deny = [
+    "crate::s3", "crate::s3::**",
+    "crate::b2", "crate::b2::**",
+    "crate::gcs", "crate::gcs::**",
+    "crate::wire", "crate::wire::**",
+    "crate::settled", "crate::settled::**",
+    "crate::fake_s3", "crate::fake_s3::**",
+    "crate::fake_gcs", "crate::fake_gcs::**",
+    "aws_sdk_s3", "aws_sdk_s3::**", "aws_config", "aws_config::**",
+    "reqwest", "reqwest::**", "google_cloud_auth", "google_cloud_auth::**",
+    "tokio", "tokio::**",
+]
+message = "form is the stored form every adapter shares: it uses no adapter, no client and no runtime."
+
+[[restrict-use]]
+name = "store-s3-does-not-use-b2"
+scope = "store-s3"
+deny = ["crate::b2", "crate::b2::**", "crate::gcs", "crate::gcs::**"]
+message = "the adapters of docnook-store do not use each other; what they share is form, settled and wire."
+
+[[restrict-use]]
+name = "store-b2-does-not-use-s3"
+scope = "store-b2"
+deny = ["crate::s3", "crate::s3::**", "crate::gcs", "crate::gcs::**"]
+message = "the adapters of docnook-store do not use each other; what they share is form, settled and wire."
+
+[[restrict-use]]
+name = "store-gcs-does-not-use-s3-or-b2"
+scope = "store-gcs"
+deny = [
+    "crate::s3", "crate::s3::**",
+    "crate::b2", "crate::b2::**",
+    "crate::wire", "crate::wire::**",
+]
+message = "the adapters of docnook-store do not use each other; what they share is form and settled, and wire is the S3 API's."

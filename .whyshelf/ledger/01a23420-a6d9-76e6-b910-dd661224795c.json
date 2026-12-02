@@ -1,0 +1,77 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:7c60692683fe1d43ba741998c235bf391f3dd2a9f5bfa797b7922352277b13b4",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_bucket_that_cannot_be_read_is_reported_with_its_kind",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:cf66a0ede9cd6d47a4d3eb55757a111d2a0372e220c65838daa8fdd67af5fa72",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_bucket_that_keeps_versions_is_refused",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:725c3365ff4b1037d57e38e3578f9bee9d336c640254e8a494e62c1b483e5b36",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_bucket_that_keeps_what_is_deleted_is_refused",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:88ec5c61c8cdcfa84915290d8d633aad65a8310ae99f9eeba85608a88fe0d5b4",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_bucket_without_versions_and_without_soft_delete_is_accepted",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:07efbeec687b9dfeb3f065160d1e6fad77be6e2a82b692efb5a29c8dbfd17e88",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_call_is_cut_short_as_a_whole_when_the_time_of_the_operation_runs_out",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:6834e6814777cb8270af1ffe0de35811942572fe125cfa2961aecfdf9030f064",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_place_that_does_not_answer_ends_the_call_as_unavailable",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796170884379,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23420-a6d9-76e6-b910-dd661224795c",
+  "kind": "decision",
+  "reason": "Read: the Location glossary entry in docnook::model, the docnook-store construction conditions and Limitations, SPEC-13 and V-49..V-74 against the tests they name; earlier documents re-read against the model.",
+  "revision": "01782fec3ab8968beff96c3d9301e86c4aae0e25",
+  "seen": "sha256:cabedd489f8a21e56fbf066a2ef3c72527bb4c028633cd4c5b47ae7b6b628cc3",
+  "seen_address": "f8e0758a680b30566d6a41fd127f37b43e887d94",
+  "subject": "01a2f3a0-1c72-7a72-8b72-c0de00000072",
+  "v": 1,
+  "verb": "approve"
+}
