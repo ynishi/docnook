@@ -57,9 +57,41 @@ and this project adheres to
   workflow).
 - SPEC-13 of the shelf: each place keeps the `Location` contract under its
   construction conditions.
+- `docnook_core::api`, behind the new feature `api` (off by default): the JSON
+  shapes of a record, an add, a get, a removal and a verify report, and the one
+  mapping each way between them and the domain (`from_domain`, `parse`). A sum
+  stays a sum, and a partial record carries its unknown entries and its
+  unreadable items as stored. The layering rules of `arch-lint.toml` keep `api`
+  and `infra` from using each other, and the domain and `app` from using `api` or
+  serde.
+- `docnook-server`, a crate that is not published, with the binary
+  `docnook-server`: the HTTP surface over the use cases of `Library` (`/healthz`
+  and `/v1/documents`, `/v1/verify`). A bearer token decides the space, the actor
+  and whether deleting is allowed (two levels of permission); a use case that
+  deletes is a method of `DeleteGrant`, which only `Grant::may_delete` gives. The
+  token table keeps SHA-256 digests, compared in constant time. `status` is the
+  one mapping from every result and error to an HTTP status; the memory held for
+  document bytes is counted against a budget, with an add's reservation shared
+  with its read-back; requests and verifies have timeouts (the request one
+  defaults to what the longest add can take: nine times the operation timeout of
+  the place, and the waits for memory and, for B2, for a lock), and the body of a
+  get has a time to be sent in, after which the memory it counted is back and the
+  connection is dropped; a connection whose client stops reading is closed when a
+  write has made no progress for that time; a `RUST_LOG` that is set and is not a
+  filter stops the server from starting; shutdown waits for
+  running requests; the log carries the route, the status and the space and never
+  the query or the token. `docnook-server token-digest` prints the digest of a
+  token read from standard input.
+- SPEC-14 of the shelf: the space, the actor and the permission to delete are
+  decided only by the token, and without the permission no use case is called.
 
 ### Changed
 
+- `serde` and `serde_json` are workspace dependencies, and the floor of `bytes` is
+  1.9 (the first release with `Bytes::from_owner`).
+- `Fetched::Bytes` is a struct variant carrying the add the record states for the
+  bytes (`added`), so that a caller of `Library::get` has their media type and file
+  name without reading the record again.
 - `Location::bytes` returns the bytes together with a `Version` of the stored
   object.
 - The contract of `Location` states only what a caller can observe: what each
