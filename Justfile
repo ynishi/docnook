@@ -45,6 +45,11 @@ test-gcs:
     fi
     cargo test -p docnook-store --lib gcs::emulator_tests -- --nocapture
 
+# Builds the container image of `docnook-server`, the same one a deploy builds. It
+# is not part of `check`: it would add minutes to CI.
+image:
+    docker build -t docnook-server .
+
 # Installs the whyshelf the `shelf` gate needs, at the version this file names.
 shelf-install:
     cargo install --locked whyshelf-cli@{{whyshelf_version}}

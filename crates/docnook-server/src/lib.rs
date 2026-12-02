@@ -60,6 +60,26 @@
 //! | 1 | it could not start: the configuration, the token table or a place is wrong (the message says which, and prints no secret), or it failed while it ran |
 //! | 2 | the arguments are wrong |
 //!
+//! ## Container image
+//!
+//! The `Dockerfile` of the repository builds an image with `docnook-server` only, and
+//! the server runs in it as a non-root user. The image sets `DOCNOOK_BIND=0.0.0.0:8080`
+//! and nothing else, so the store, the path of the token table and the limits come from
+//! the environment of the container.
+//!
+//! - The token table is a file mounted into the container, and `DOCNOOK_TOKENS` names
+//!   it. No token and no secret is in the image. The file must be readable by the
+//!   non-root user of the image (uid 10001): a file the platform writes as root with
+//!   mode 0600 stops the server at start, with the message that the token table cannot
+//!   be read.
+//! - With B2, run exactly one instance, and replace it by stopping it before the next
+//!   one starts (see "B2 has one writer" under Configuration).
+//! - Give the platform a stop timeout longer than `DOCNOOK_SHUTDOWN_GRACE_SECS`, so
+//!   that running requests are waited for before the process is killed.
+//! - The default memory budget is 1 GiB. On a small machine, lower
+//!   `DOCNOOK_MEMORY_BUDGET_BYTES` and `DOCNOOK_BODY_LIMIT_BYTES` together; the budget
+//!   stays at least twice the body limit.
+//!
 //! # Configuration
 //!
 //! Every variable is read once, at start. An empty value is the same as not set.
