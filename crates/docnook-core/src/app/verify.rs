@@ -9,8 +9,9 @@ use super::port::{
     Clock, DigestError, Digester, Location, LocationError, SetAsideOutcome, Version,
 };
 use crate::domain::{
-    Absence, Actor, Check, Completeness, Corruption, DocumentId, Entry, EntryError, EntryKind,
-    Finding, Inspected, Level, Measured, ReadFinding, Record, SizeFinding, TimeError, Timestamp,
+    Absence, Actor, Check, Completeness, Content, Corruption, DocumentId, Entry, EntryError,
+    EntryKind, Finding, Inspected, Level, Measured, ReadFinding, Record, SizeFinding, TimeError,
+    Timestamp,
 };
 
 /// Whether [`Library::verify`] sets aside the bytes it finds corrupt, and under
@@ -194,12 +195,81 @@ impl Counts {
     }
 }
 
+/// Whether a [`Report`] found something that needs a person's attention.
+///
+/// [`Report::verdict`] is the one place that decides it. A command's exit code and a
+/// tool's answer read it; neither looks at the lines to decide again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// Every line is as its record says, or a set-aside finished.
+    Clean,
+    /// Some line is not clean: see [`Report::verdict`] for which.
+    NeedsAttention,
+}
+
 /// What [`Library::verify`] found: one line for each document the location
 /// listed, in the order of their ids.
 #[derive(Debug)]
 pub struct Report {
     level: Level,
     lines: Vec<Line>,
+}
+
+/// Whether the check of a document found it as its record says, or as a removal leaves
+/// it. Every finding is listed, so a variant that is added stops this from compiling
+/// until it is decided.
+fn finding_is_clean(finding: &Finding<(), ()>) -> bool {
+    match finding {
+        Finding::Read(ReadFinding::Healthy(())) | Finding::Size(SizeFinding::Healthy) => true,
+        Finding::Read(ReadFinding::Unexpected(..)) | Finding::Size(SizeFinding::Unexpected(_)) => {
+            false
+        }
+        Finding::Read(ReadFinding::Corrupt(_))
+        | Finding::Size(SizeFinding::SizeMismatch { .. }) => false,
+        Finding::Read(ReadFinding::Absent(absence))
+        | Finding::Size(SizeFinding::Absent(absence)) => {
+            match absence {
+                Absence::Missing(_) => false,
+                Absence::NotStored(content) => match content {
+                    // A removal leaves an entry, so the document is listed and the
+                    // record says what it is: nothing is wrong.
+                    Content::Removed(_) => true,
+                    // Moved out of the name's way, and not yet put right.
+                    Content::SetAside(_) => false,
+                    // The record has no bytes to say: an add that stopped midway.
+                    Content::Absent => false,
+                    // A pair that contradicts itself (stored, and not expected to be).
+                    Content::Stored(_) => false,
+                },
+            }
+        }
+    }
+}
+
+/// Whether one line is clean.
+fn line_is_clean(line: &Line) -> bool {
+    match line {
+        Line::Found {
+            finding,
+            completeness,
+            ..
+        } => {
+            finding_is_clean(finding)
+                && match completeness {
+                    Completeness::Complete => true,
+                    Completeness::Partial => false,
+                }
+        }
+        Line::SetAsideTried { attempt, .. } => match attempt {
+            Attempt::Moved => true,
+            Attempt::MovedUnrecorded(_)
+            | Attempt::Changed
+            | Attempt::Gone
+            | Attempt::NotTried(_)
+            | Attempt::Indeterminate(_) => false,
+        },
+        Line::Unchecked { .. } => false,
+    }
 }
 
 impl Report {
@@ -241,6 +311,31 @@ impl Report {
             }
         }
         counts
+    }
+
+    /// Whether anything in the report needs attention.
+    ///
+    /// [`Verdict::Clean`] only when every line is one of these:
+    ///
+    /// - a [`Line::Found`] whose completeness is [`Completeness::Complete`] and
+    ///   whose finding is healthy, or is that the document is not stored because it
+    ///   was removed (a removal leaves an entry, so a removed document is always
+    ///   listed and is as its record says);
+    /// - a [`Line::SetAsideTried`] whose attempt is [`Attempt::Moved`].
+    ///
+    /// Everything else is [`Verdict::NeedsAttention`]: bytes the record does not say
+    /// are stored, corrupt bytes, a size that differs, bytes that are missing, a
+    /// document whose record says no bytes are stored (an add that stopped midway,
+    /// or bytes that were set aside and not yet replaced), a record that is
+    /// partial, a document that could not be checked, and a set-aside that did not
+    /// finish. A report with no line is clean.
+    #[must_use]
+    pub fn verdict(&self) -> Verdict {
+        if self.lines.iter().all(line_is_clean) {
+            Verdict::Clean
+        } else {
+            Verdict::NeedsAttention
+        }
     }
 }
 
@@ -396,5 +491,327 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
                 Err(error) => Attempt::MovedUnrecorded(error),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! `Report::verdict`: every line, every finding, every absence, every attempt and
+    //! both completenesses, one report each.
+
+    use super::*;
+    use crate::app::LocationErrorKind;
+    use crate::domain::{
+        Addition, ByteSize, Decoded, EntryKind, Expectation, MediaType, Reason, TimeError,
+        Timestamp, Unexpected,
+    };
+
+    fn id(n: u8) -> DocumentId {
+        DocumentId::from_bytes([n; 32])
+    }
+
+    fn actor() -> Actor {
+        Actor::new("tester").expect("a valid actor")
+    }
+
+    fn entry(ms: i64, kind: EntryKind) -> Decoded {
+        Decoded::Entry(
+            Entry::new(id(1), Timestamp::from_unix_millis(ms), actor(), kind)
+                .expect("a well formed entry"),
+        )
+    }
+
+    fn added() -> Decoded {
+        entry(
+            1,
+            EntryKind::Added(Addition::new(
+                ByteSize::new(3),
+                MediaType::new("text/plain").expect("a valid media type"),
+                None,
+            )),
+        )
+    }
+
+    /// The content a record has after these entries.
+    fn content_of(entries: Vec<Decoded>) -> Content {
+        Record::fold(id(1), entries).content().clone()
+    }
+
+    fn stored() -> Content {
+        content_of(vec![added()])
+    }
+
+    fn removed() -> Content {
+        content_of(vec![
+            added(),
+            entry(
+                2,
+                EntryKind::Removed(Reason::new("not needed").expect("a valid reason")),
+            ),
+        ])
+    }
+
+    fn set_aside() -> Content {
+        content_of(vec![
+            added(),
+            entry(2, EntryKind::SetAside { actual: id(2) }),
+        ])
+    }
+
+    fn found(finding: Finding<(), ()>, completeness: Completeness) -> Line {
+        Line::Found {
+            id: id(1),
+            finding,
+            completeness,
+        }
+    }
+
+    fn read(finding: ReadFinding<(), ()>) -> Finding<(), ()> {
+        Finding::Read(finding)
+    }
+
+    fn corrupt() -> ReadFinding<(), ()> {
+        ReadFinding::judge(
+            Inspected::Corrupt {
+                actual: id(2),
+                held: (),
+            },
+            &stored(),
+        )
+    }
+
+    fn missing() -> Absence {
+        Expectation::of(&stored()).absence()
+    }
+
+    fn tried(attempt: Attempt) -> Line {
+        let Finding::Read(ReadFinding::Corrupt(corruption)) = read(corrupt()) else {
+            unreachable!("`corrupt` makes a corrupt finding")
+        };
+        Line::SetAsideTried {
+            id: id(1),
+            corruption,
+            completeness: Completeness::Complete,
+            attempt,
+        }
+    }
+
+    fn report(lines: Vec<Line>) -> Report {
+        Report {
+            level: Level::Content,
+            lines,
+        }
+    }
+
+    fn location_error() -> crate::app::LocationError {
+        crate::app::LocationError::new(LocationErrorKind::Other, "a failure of a place")
+    }
+
+    /// One line of every kind, with the verdict of a report that has only it.
+    fn table() -> Vec<(&'static str, Line, Verdict)> {
+        use Verdict::{Clean, NeedsAttention};
+        let complete = Completeness::Complete;
+        let partial = Completeness::Partial;
+        vec![
+            (
+                "read, healthy",
+                found(read(ReadFinding::Healthy(())), complete.clone()),
+                Clean,
+            ),
+            (
+                "size, healthy",
+                found(Finding::Size(SizeFinding::Healthy), complete.clone()),
+                Clean,
+            ),
+            (
+                "read, healthy, partial record",
+                found(read(ReadFinding::Healthy(())), partial.clone()),
+                NeedsAttention,
+            ),
+            (
+                "size, healthy, partial record",
+                found(Finding::Size(SizeFinding::Healthy), partial.clone()),
+                NeedsAttention,
+            ),
+            (
+                "read, unexpected, unrecorded",
+                found(
+                    read(ReadFinding::Unexpected(Unexpected::Unrecorded, ())),
+                    complete.clone(),
+                ),
+                NeedsAttention,
+            ),
+            (
+                "size, unexpected",
+                found(
+                    Finding::Size(SizeFinding::Unexpected(Unexpected::Unrecorded)),
+                    complete.clone(),
+                ),
+                NeedsAttention,
+            ),
+            (
+                "read, corrupt",
+                found(read(corrupt()), complete.clone()),
+                NeedsAttention,
+            ),
+            (
+                "size, size mismatch",
+                found(
+                    Finding::Size(match Expectation::of(&stored()).when_found() {
+                        crate::domain::Presence::Expected(recorded) => SizeFinding::SizeMismatch {
+                            stored: ByteSize::new(9),
+                            recorded,
+                        },
+                        crate::domain::Presence::Unexpected(_) => {
+                            unreachable!("a stored content is expected")
+                        }
+                    }),
+                    complete.clone(),
+                ),
+                NeedsAttention,
+            ),
+            (
+                "read, absent, missing",
+                found(read(ReadFinding::Absent(missing())), complete.clone()),
+                NeedsAttention,
+            ),
+            (
+                "size, absent, missing",
+                found(
+                    Finding::Size(SizeFinding::Absent(missing())),
+                    complete.clone(),
+                ),
+                NeedsAttention,
+            ),
+            (
+                "read, absent, not stored, removed",
+                found(
+                    read(ReadFinding::Absent(Absence::NotStored(removed()))),
+                    complete.clone(),
+                ),
+                Clean,
+            ),
+            (
+                "size, absent, not stored, removed",
+                found(
+                    Finding::Size(SizeFinding::Absent(Absence::NotStored(removed()))),
+                    complete.clone(),
+                ),
+                Clean,
+            ),
+            (
+                "read, absent, not stored, removed, partial record",
+                found(
+                    read(ReadFinding::Absent(Absence::NotStored(removed()))),
+                    partial.clone(),
+                ),
+                NeedsAttention,
+            ),
+            (
+                "read, absent, not stored, set aside",
+                found(
+                    read(ReadFinding::Absent(Absence::NotStored(set_aside()))),
+                    complete.clone(),
+                ),
+                NeedsAttention,
+            ),
+            (
+                "read, absent, not stored, absent",
+                found(
+                    read(ReadFinding::Absent(Absence::NotStored(Content::Absent))),
+                    complete.clone(),
+                ),
+                NeedsAttention,
+            ),
+            (
+                "read, absent, not stored, stored (a pair that contradicts itself)",
+                found(
+                    read(ReadFinding::Absent(Absence::NotStored(stored()))),
+                    complete.clone(),
+                ),
+                NeedsAttention,
+            ),
+            ("set aside tried, moved", tried(Attempt::Moved), Clean),
+            (
+                "set aside tried, moved and not recorded",
+                tried(Attempt::MovedUnrecorded(location_error())),
+                NeedsAttention,
+            ),
+            (
+                "set aside tried, changed",
+                tried(Attempt::Changed),
+                NeedsAttention,
+            ),
+            (
+                "set aside tried, gone",
+                tried(Attempt::Gone),
+                NeedsAttention,
+            ),
+            (
+                "set aside tried, not tried",
+                tried(Attempt::NotTried(SetAsideError::Time(
+                    TimeError::Exhausted {
+                        last: Timestamp::from_unix_millis(0),
+                    },
+                ))),
+                NeedsAttention,
+            ),
+            (
+                "set aside tried, indeterminate",
+                tried(Attempt::Indeterminate(location_error())),
+                NeedsAttention,
+            ),
+            (
+                "unchecked, the place failed",
+                Line::Unchecked {
+                    id: id(1),
+                    error: VerifyItemError::Location(location_error()),
+                },
+                NeedsAttention,
+            ),
+            (
+                "unchecked, the entries kept changing",
+                Line::Unchecked {
+                    id: id(1),
+                    error: VerifyItemError::Changing,
+                },
+                NeedsAttention,
+            ),
+        ]
+    }
+
+    #[test]
+    fn a_report_of_one_line_has_the_verdict_of_the_line() {
+        for (name, line, expected) in table() {
+            assert_eq!(report(vec![line]).verdict(), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_report_with_no_line_is_clean() {
+        assert_eq!(report(Vec::new()).verdict(), Verdict::Clean);
+    }
+
+    /// Lines that are clean, each of a different kind.
+    fn clean_lines() -> Vec<Line> {
+        vec![
+            found(read(ReadFinding::Healthy(())), Completeness::Complete),
+            found(
+                read(ReadFinding::Absent(Absence::NotStored(removed()))),
+                Completeness::Complete,
+            ),
+            tried(Attempt::Moved),
+        ]
+    }
+
+    #[test]
+    fn one_line_that_needs_attention_makes_the_report_need_it() {
+        assert_eq!(report(clean_lines()).verdict(), Verdict::Clean);
+        let mut lines = clean_lines();
+        lines.push(Line::Unchecked {
+            id: id(2),
+            error: VerifyItemError::Changing,
+        });
+        assert_eq!(report(lines).verdict(), Verdict::NeedsAttention);
     }
 }

@@ -1,0 +1,56 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:4e52154aa5cac26c61a2550290d38b21da3acd6ba2d421583647124766d0b8ff",
+      "link": "tests",
+      "name": "crates/docnook/tests/mcp.rs::a_client_adds_a_document_and_gets_it_back_over_stdio",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:780cae2879a5b74a38344981314ff635acfca483831f40e7b7dbc387a3fc5e4b",
+      "link": "tests",
+      "name": "crates/docnook/tests/mcp.rs::read_only_offers_only_the_tools_that_read",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0ef891dbecf915346cfb079c0c11ca9154c311169218975a2f81c5dbd81faf1d",
+      "link": "tests",
+      "name": "crates/docnook/tests/mcp.rs::the_server_does_not_start_without_an_address_and_a_token",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796188547904,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a2352e-2efb-753b-b7e2-1cda9d8ec635",
+  "kind": "decision",
+  "reason": "Read: REQ-8, SPEC-15 and V-86..V-92 against the client, command and MCP tests they name and the crate doc of docnook.",
+  "revision": "cb7e996a11e6660ab43dc037ae2f1b935a8048cd",
+  "seen": "sha256:dee584935ed65ef86fc6f11b4a980bf7756df50179b6654a8995bf9e5ef9ecb0",
+  "seen_address": "15e7782aecc9787034025253ea9856e0b894b4d4",
+  "subject": "01a2f3a0-1c92-7a92-8b92-c0de00000092",
+  "v": 1,
+  "verb": "approve"
+}

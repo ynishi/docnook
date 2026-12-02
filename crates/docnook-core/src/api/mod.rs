@@ -41,6 +41,14 @@
 //! - **No place and no credential.** A failure of a place is its kind
 //!   (`unavailable`, `denied`, `other`) and nothing of what the place said.
 //! - **Bytes that are not text are base64**, the standard alphabet with padding.
+//! - **The names a server writes and a client reads are defined once.** The `code` of
+//!   an error is the name of an [`ErrorCodeDto`], the `kind` of an origin is the name of
+//!   an [`OriginKindDto`], and a report carries the [`VerdictDto`] that
+//!   [`Report::verdict`](crate::app::Report::verdict) decided, so a client reads these
+//!   and does not make the decision again. `ErrorDto::code` stays text, so that a code
+//!   of a later version is read as text and told as one that is not known. The names of
+//!   the parameters of a query string (an add, a remove, an unlink) are written in
+//!   [`query`], by the shape the client makes the query from and the server reads it into.
 //!
 //! # Errors
 //!
@@ -50,9 +58,11 @@
 pub mod dto;
 pub mod from_domain;
 pub mod parse;
+pub mod query;
 
 pub use dto::*;
 pub use parse::ParseError;
+pub use query::{AddQueryDto, QueryFault, RemoveQueryDto, UnlinkQueryDto};
 
 #[cfg(test)]
 mod tests;

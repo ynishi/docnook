@@ -7,14 +7,14 @@ use base64::engine::general_purpose::STANDARD;
 
 use super::dto::{
     AddedDto, AdditionDto, AttemptDto, BytesWriteDto, CheckDto, CompletenessDto, ConflictDto,
-    ContentDto, CorruptionDto, CountsDto, EntryDto, EntryKindDto, ErrorDto, FetchedDto, FindingDto,
-    ItemErrorDto, LevelDto, LineDto, ListDto, LocationKindDto, NotTriedDto, OriginDto, RecordDto,
-    RecordedDto, RemovalDto, RemovedDto, ReportDto, SetAsideNoteDto, UnexpectedDto, UnknownDto,
-    UnreadableDto, WhyDto, WroteDto,
+    ContentDto, CorruptionDto, CountsDto, EntryDto, EntryKindDto, ErrorCodeDto, ErrorDto,
+    FetchedDto, FindingDto, ItemErrorDto, LevelDto, LineDto, ListDto, LocationKindDto, NotTriedDto,
+    OriginDto, RecordDto, RecordedDto, RemovalDto, RemovedDto, ReportDto, SetAsideNoteDto,
+    UnexpectedDto, UnknownDto, UnreadableDto, VerdictDto, WhyDto, WroteDto,
 };
 use crate::app::{
     Added, Attempt, BytesWrite, Counts, Fetched, Line, LocationErrorKind, Removed, Report,
-    SetAsideError, VerifyItemError, Wrote,
+    SetAsideError, Verdict, VerifyItemError, Wrote,
 };
 use crate::domain::{
     Absence, Addition, Completeness, Conflict, Content, Corruption, DocumentId, Entry, EntryKind,
@@ -428,6 +428,15 @@ fn counts(counts: &Counts) -> CountsDto {
     }
 }
 
+/// Whether a verify found something that needs attention.
+#[must_use]
+pub fn verdict(verdict: Verdict) -> VerdictDto {
+    match verdict {
+        Verdict::Clean => VerdictDto::Clean,
+        Verdict::NeedsAttention => VerdictDto::NeedsAttention,
+    }
+}
+
 /// What a verify found.
 #[must_use]
 pub fn report(report: &Report) -> ReportDto {
@@ -435,6 +444,7 @@ pub fn report(report: &Report) -> ReportDto {
         level: level(report.level()),
         lines: report.lines().iter().map(line).collect(),
         counts: counts(&report.counts()),
+        verdict: verdict(report.verdict()),
     }
 }
 
@@ -446,11 +456,12 @@ pub fn list(documents: &[DocumentId]) -> ListDto {
     }
 }
 
-/// An error for a client to read: the code and the sentence are the caller's.
+/// An error for a client to read: the code is written by its name
+/// ([`ErrorCodeDto::as_str`]), and the sentence is the caller's.
 #[must_use]
-pub fn error(code: &str, message: &str) -> ErrorDto {
+pub fn error(code: ErrorCodeDto, message: &str) -> ErrorDto {
     ErrorDto {
-        code: code.to_owned(),
+        code: code.as_str().to_owned(),
         message: message.to_owned(),
     }
 }

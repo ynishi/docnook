@@ -1,0 +1,15 @@
+{
+  "actor": "ynishi",
+  "at": 1796188547904,
+  "expires": null,
+  "frame": [],
+  "id": "01a2352e-2e7b-74d8-9c79-255edbd64053",
+  "kind": "decision",
+  "reason": "Read: REQ-8, SPEC-15 and V-86..V-92 against the client, command and MCP tests they name and the crate doc of docnook.",
+  "revision": "cb7e996a11e6660ab43dc037ae2f1b935a8048cd",
+  "seen": "sha256:9f620436357f006e76bebe92e183931992a89d1310202cd5b777cfd3e9b8a2d7",
+  "seen_address": "380fa68a8f0bbb2851d18dba19c297b7bb76f1a9",
+  "subject": "01a2276e-be28-7a28-a1d4-8c3e5f6a7b08",
+  "v": 1,
+  "verb": "approve"
+}

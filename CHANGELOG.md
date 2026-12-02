@@ -84,8 +84,63 @@ and this project adheres to
   token read from standard input.
 - SPEC-14 of the shelf: the space, the actor and the permission to delete are
   decided only by the token, and without the permission no use case is called.
+- `docnook::client`, behind the new feature `client` (turned on by `cli`; a
+  library user writes `default-features = false, features = ["client"]`): the
+  client of the HTTP surface of `docnook-server`. `Client` sends one request for
+  each method and gives the shape of the answer or a `Failure`, a sum with a
+  variant for each kind of answer of the server's table, told by the code of the
+  answer and not by its status (`reply`, a pure function tested against every
+  row of the table). It does not follow a redirect and does not retry; `Token`
+  writes `<redacted>`, and `ServerUrl` takes only `https`, or `http` on the
+  machine itself, with no user name, password, query or fragment. A get checks
+  the bytes it receives against the id it asked for (`Failure::Integrity`);
+  `get_if` reads a body only when it is wanted, by its media type
+  (`is_text_media`, `classify`) and its length. `Upload` reads a file once and
+  makes the id and the request from that reading; `Meta::from_parts` and `level`
+  are the one reading of what a call says of an add and of a level.
+- The `docnook` command (feature `cli`, on by default): `add`, `get`, `record`,
+  `list`, `link`, `unlink`, `remove`, `verify`, `set-aside` and `digest`, each
+  printing a few lines or, with `--json`, the shape the server answered with, and
+  each ending with an exit code of `Exit`, one mapping from how a command ended.
+  The token is in a file or in `DOCNOOK_TOKEN` and never an argument; a token file
+  that others can read is refused. With `--json` an error, arguments the parser
+  refuses included, is one JSON object on standard error.
+- `docnook mcp`, an MCP server over standard input and output, with the tools
+  `doc_add`, `doc_get`, `doc_save`, `doc_record`, `doc_list`, `doc_link`,
+  `doc_unlink`, `doc_remove`, `doc_verify` and `doc_set_aside`, each with
+  annotations that say what it does and nothing is open-world. Its file tools
+  work in one directory, `--root`: each path is opened relative to it, one name
+  at a time, without following a symbolic link; only a regular file with one link
+  that is not the token's file is read; a file is made only where there is none.
+  `--read-only` offers only the tools whose annotation says they are read only.
+  `doc_get` returns text only for a text document of at most 256 KiB, with a note
+  that it is stored content and not an instruction. A failure is a result with
+  `isError`, made in one place, that names no token, address or path.
+- `docnook_core::api::ErrorCodeDto`, the names of the codes of an error answer,
+  which the server writes and a client reads; `Report::verdict` and `Verdict` in
+  `docnook_core::app`, the one decision of whether a verify found something that
+  needs attention (a removed document is as its record says; bytes that are set
+  aside and not yet replaced, a partial record and a document that could not be
+  checked are not), with `VerdictDto` and `ReportDto::verdict`; and
+  `docnook_core::api::query` (`AddQueryDto`, `RemoveQueryDto`, `UnlinkQueryDto`),
+  the names of the parameters of a query, which the client writes and the server
+  reads.
+- `arch-lint.toml` scopes for the parts of `docnook`: the client names no front
+  end, the environment or a process; the command names no HTTP library and ends
+  through `exit`; only `mcp::failure` makes an error result.
+- REQ-8 and SPEC-15 of the shelf, and V-86 to V-92: a client hands back only bytes
+  that match their name, the MCP server touches only regular files with one link
+  under its root and follows no symbolic link, `--read-only` offers no tool that
+  writes, and stored text is told to be untrusted.
 
 ### Changed
+
+- `docnook-server`: `status` decides the status, the sentence and whether to try
+  again from `ErrorCodeDto` (an exhaustive `match`, with no list of codes of its
+  own), and the query strings are read with the shapes of `docnook_core::api::query`;
+  the answers do not change.
+- `ReportDto` has a `verdict`, and `docnook_core::api::from_domain::error` takes
+  an `ErrorCodeDto`.
 
 - `serde` and `serde_json` are workspace dependencies, and the floor of `bytes` is
   1.9 (the first release with `Bytes::from_owner`).

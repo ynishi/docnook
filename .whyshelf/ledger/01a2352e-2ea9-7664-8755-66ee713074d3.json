@@ -1,0 +1,91 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:1f44024ac68f5e9b95c0eef2c0fd9b98b20172ab5363a4d3c7c6e0e47ca39bff",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp.rs::tests::the_files_that_are_not_the_roots_are_refused",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a58e257ed3b0afb9e5f380cbc9161f7c4b4350747495268a138f97fbef3fccef",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/root.rs::tests::a_file_is_made_only_where_there_is_none",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:cce079d8ac450cc4825943a7caf0b848a0d95bffcd90d60d37bff4b06a08ff7b",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/root.rs::tests::a_file_that_is_too_long_is_not_read",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:36d1b18c3654f55f76ab6427982d8b8b207502ad941b76319d5484b806c7b01b",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/root.rs::tests::a_path_that_leaves_the_root_is_refused",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:7549ed282a3641d70ba10c37670be87950d4e9ea37a94b51ede8ae92bd4b4d69",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/root.rs::tests::no_symlink_is_followed",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:f4d33a62884f4847b31f8da349835720e8ce49049b28b9caad42743c7aa788a0",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/root.rs::tests::only_a_regular_file_with_one_link_is_read",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:dd73077809ee495e0183a2d2b413785345394061e71dd8d9365911ae52912562",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/root.rs::tests::the_protected_file_is_refused_by_what_it_is",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:e5d4141baf13c87bf196dcb9e7a5ab3f6c5c6addb0120f0315b1f4f74e69f1e0",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/root.rs::tests::what_a_path_may_name",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796188547904,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a2352e-2ea9-7664-8755-66ee713074d3",
+  "kind": "decision",
+  "reason": "Read: REQ-8, SPEC-15 and V-86..V-92 against the client, command and MCP tests they name and the crate doc of docnook.",
+  "revision": "cb7e996a11e6660ab43dc037ae2f1b935a8048cd",
+  "seen": "sha256:468593184f2fa6900b12bd26b5f3aeb30bdd5b5e50e3cd5bb94621489779b07b",
+  "seen_address": "5c7ace12596311d48c3f30c8d2919c569420d06c",
+  "subject": "01a2f3a0-1c87-7a87-8b87-c0de00000087",
+  "v": 1,
+  "verb": "approve"
+}

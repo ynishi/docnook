@@ -12,8 +12,9 @@ use thiserror::Error;
 
 use super::dto::{
     AdditionDto, EntryDto, EntryKindDto, LevelDto, LinkRequestDto, OriginDto, UnknownDto,
-    UnreadableDto, VerifyRequestDto,
+    UnreadableDto, VerdictDto, VerifyRequestDto,
 };
+use crate::app::Verdict;
 use crate::domain::{
     Actor, Addition, ByteSize, DocumentId, Entry, EntryError, EntryKind, FetchedUrl, FileName,
     IdError, Level, MediaType, Origin, Reason, Sample, SampleError, Timestamp, Tool, UnknownKind,
@@ -109,6 +110,16 @@ pub fn level(dto: &LevelDto) -> Result<Level, ParseError> {
         LevelDto::Content => Level::Content,
         LevelDto::Sample { part, of } => Level::Sample(Sample::new(*part, *of)?),
     })
+}
+
+/// The verdict a shape stands for. A client reads the verdict of a report here, and
+/// does not decide it again from the lines.
+#[must_use]
+pub fn verdict(dto: VerdictDto) -> Verdict {
+    match dto {
+        VerdictDto::Clean => Verdict::Clean,
+        VerdictDto::NeedsAttention => Verdict::NeedsAttention,
+    }
 }
 
 fn bytes(text: &str, what: &'static str) -> Result<Vec<u8>, ParseError> {
