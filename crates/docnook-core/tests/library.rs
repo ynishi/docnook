@@ -21,6 +21,14 @@ use docnook_core::domain::{
 };
 use docnook_core::infra::{BlockingDigester, MemoryLocation};
 
+/// The bytes of a get that answered with bytes; anything else fails the test.
+fn bytes_of(fetched: Fetched) -> Bytes {
+    match fetched {
+        Fetched::Bytes { bytes, .. } => bytes,
+        other => panic!("not bytes: {other:?}"),
+    }
+}
+
 // ---- a clock the test chooses ----
 
 /// Reads `start`, `start + step`, `start + 2 * step`, and so on.
@@ -568,10 +576,18 @@ async fn get_returns_the_bytes_of_a_stored_document() {
     let memory = memory();
     let library = library_at(&memory, 1000);
     add_ok(&library, b"hello").await;
-    assert_eq!(
-        library.get(&id_of(b"hello")).await.expect("answered"),
-        Fetched::Bytes(Bytes::from_static(b"hello"))
-    );
+    let fetched = library.get(&id_of(b"hello")).await.expect("answered");
+    // The answer carries the add the record states, so that the media type of the
+    // bytes is known without reading the record again.
+    let record = library.record(&id_of(b"hello")).await.expect("read");
+    let Content::Stored(stated) = record.content() else {
+        panic!("the record says stored");
+    };
+    let Fetched::Bytes { bytes, added } = fetched else {
+        panic!("bytes");
+    };
+    assert_eq!(bytes, Bytes::from_static(b"hello"));
+    assert_eq!(&added, stated);
 }
 
 #[tokio::test]
@@ -1002,8 +1018,8 @@ async fn verify_finds_missing_bytes_of_a_stored_document_and_add_restores_them()
     assert_eq!(again.bytes(), BytesWrite::Written);
     assert_eq!(again.wrote(), Wrote::OriginOnly);
     assert_eq!(
-        library.get(&id).await.expect("answered"),
-        Fetched::Bytes(Bytes::from_static(b"hello"))
+        bytes_of(library.get(&id).await.expect("answered")),
+        Bytes::from_static(b"hello")
     );
     let report = run(&library, Level::Content, SetAside::No).await;
     assert_eq!(read_finding(&report, &id), &ReadFinding::Healthy(()));
@@ -1484,8 +1500,8 @@ async fn a_corrupt_document_is_refused_until_it_is_set_aside_and_then_add_and_re
     assert!(is_stored(added.record()));
     assert_eq!(added.record().additions().len(), 2);
     assert_eq!(
-        library.get(&id).await.expect("answered"),
-        Fetched::Bytes(Bytes::from_static(b"hello"))
+        bytes_of(library.get(&id).await.expect("answered")),
+        Bytes::from_static(b"hello")
     );
     // The set-aside copy is still there.
     assert_eq!(memory.set_aside_copies(&id).expect("listed").len(), 1);
@@ -1669,8 +1685,8 @@ async fn bytes_written_again_after_they_were_read_are_not_moved() {
     assert!(memory.set_aside_copies(&id).expect("listed").is_empty());
     assert_eq!(entry_count(&memory, &id).await, before);
     assert_eq!(
-        library.get(&id).await.expect("answered"),
-        Fetched::Bytes(Bytes::from_static(b"hello"))
+        bytes_of(library.get(&id).await.expect("answered")),
+        Bytes::from_static(b"hello")
     );
 }
 

@@ -1,0 +1,140 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:a99de4d08c5d05ef030f82ba4ce72fab96f3e1e4827807a1e5258855e53fa468",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/budget.rs::a_get_holds_its_memory_until_the_body_of_the_response_is_gone",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:28b1f05f1fa1b7d5cdc8964e2037762ea578843783201f8bb0a0cc23027cf51c",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/budget.rs::a_spawned_task_does_not_inherit_the_reservation",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:d8d20cfccb2075449cb60e5ff83823795cbaca49803a1ff13d055596a0196993",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/budget.rs::bytes_are_counted_in_whole_units_and_come_back_when_the_permit_is_dropped",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:5c78e4656c288af69cb1fd4cfe034b541ffcbc6d72ec78d0e22b51ce3537186d",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/budget.rs::bytes_longer_than_the_reservation_take_the_rest_from_the_whole",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:2e57222ae05fb73c53ca222fe649357c0aef88198e6efbb293bc0676ba22dfc3",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/budget.rs::the_budget_refuses_by_saying_busy_or_too_large",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:289b77eebdcbd9ece09624622c8371087e5f54fdbcac046895a20d7a9ab4b237",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/budget.rs::the_reservation_is_used_before_the_whole_and_goes_back_to_the_reservation",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:84fd4955b40d7dcd4cd32aadc9cf44435200d12c92f0d9a7bf0a47726bde4226",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/budget.rs::what_the_reservation_lacks_is_refused_when_the_whole_cannot_give_it",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:97a42a930beb8aeaacb1129d31f087ce07b88ad9d13800668e5c6335dbb2fff3",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_body_read_slower_than_the_send_timeout_gives_its_memory_back_and_ends_in_an_error",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0ed11364bc1c9f5ab70b3732ecd4b6cb0eeee2c502fe35b66fc2c97387ee0a86",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_body_that_is_read_in_time_is_whole_and_gives_its_memory_back_at_its_last_piece",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:cd5d001101fdc41aac361d58298e7db5b7452fc87abdf66cb77c412b82066d64",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::memory_that_is_in_use_is_503_and_comes_back",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a529fe6e1b43c92d28769e66a98c58c780665ad29952d18a497fd4be69f0bfab",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/places.rs::a_get_over_the_budget_is_unavailable_and_bytes_longer_than_the_budget_are_other",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:9a3be5c86704ee550e35f5d536c7df9d65389dddac3b23681b670d7af3271d6d",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/places.rs::a_read_that_the_reservation_covers_takes_none_of_the_whole",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:6f4a6f5d47959db86d51eaa5efab29b972549b8bce78ce494942a7e6c4a3b893",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/places.rs::a_verify_that_reads_over_the_budget_cannot_check_that_document_and_goes_on",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:931b70ad678952ab9a35e2ca5ec845b259b735a6b097936b2072b109e3492078",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/places.rs::an_add_under_its_reservation_reads_back_even_when_the_whole_is_in_use",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:4962d7c930a2d1cb7ee2814ab69b0aa8e564a1f1dc5263fef4ed5a972edc0522",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/places.rs::an_add_whose_read_back_is_refused_leaves_bytes_without_an_entry_and_the_next_add_finishes_it",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796179258319,
+  "expires": null,
+  "frame": [
+    {
+      "address": "abe8bf8703994924ceae1c72496e45163f1065c8",
+      "hash": "sha256:e1d4e53264b6c8a9bb44a84efaf1e069772338f4825aac19f2d7398912352060",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "14"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d14-7c14-9d14-5a8b2c4e7f14"
+    }
+  ],
+  "id": "01a234a0-6d62-76b8-a451-6e8a559d691c",
+  "kind": "decision",
+  "reason": "Read: REQ-7, SPEC-14 and V-76..V-85 against the server and api tests they name; V-12..V-27 re-read against the changed core library tests (Fetched::Bytes now carries the addition).",
+  "revision": "edd0b1124f382ed4bbffe965345603b271bd255f",
+  "seen": "sha256:02d6754af0c109c78cb73b74c427362a4016f3786fb6141a2bd6b5864184128f",
+  "seen_address": "8cd035f62d0f3e10d50dc79f07c7fae3c0a819ec",
+  "subject": "01a2f3a0-1c80-7a80-8b80-c0de00000080",
+  "v": 1,
+  "verb": "approve"
+}

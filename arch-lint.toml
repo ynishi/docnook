@@ -36,6 +36,45 @@ paths = ["crates/docnook-core/src/app/**"]
 name = "infra"
 paths = ["crates/docnook-core/src/infra/**"]
 
+# The JSON shapes of `docnook-core` (the feature `api`), a layer beside infra: it uses
+# app and domain, and it and infra do not use each other.
+[[scopes]]
+name = "api"
+paths = ["crates/docnook-core/src/api/**"]
+
+# The parts of `docnook-server`. `http` is the shape of the requests and responses and the
+# router; `status` is the one place that says which HTTP status a result is; `places` builds
+# the place each space is kept in; `tokens` is the one place that says which space, which
+# actor and which permission a token stands for; `budget` is the memory the server may hold;
+# `config` reads the environment as values. Tests are in `tests/` and not in a scope.
+[[scopes]]
+name = "server-http"
+paths = ["crates/docnook-server/src/http.rs", "crates/docnook-server/src/http/**"]
+
+[[scopes]]
+name = "server-status"
+paths = ["crates/docnook-server/src/status.rs"]
+
+[[scopes]]
+name = "server-tokens"
+paths = ["crates/docnook-server/src/tokens.rs"]
+
+[[scopes]]
+name = "server-places"
+paths = ["crates/docnook-server/src/places.rs"]
+
+[[scopes]]
+name = "server-budget"
+paths = ["crates/docnook-server/src/budget.rs"]
+
+[[scopes]]
+name = "server-config"
+paths = ["crates/docnook-server/src/config.rs"]
+
+[[scopes]]
+name = "server-send"
+paths = ["crates/docnook-server/src/send.rs"]
+
 # The parts of `docnook-store`. `form` is the stored form every adapter shares; it knows no
 # provider and no client. `wire` is what the adapters over the S3 API have in common and is
 # not an adapter. `s3`, `b2` and `gcs` are the adapters; the tests of each live in its own folder.
@@ -61,6 +100,43 @@ paths = ["crates/docnook-store/src/gcs.rs", "crates/docnook-store/src/gcs/**"]
 name = "core-layers"
 order = ["infra", "app", "domain"]
 message = "core depends inward only: infra -> app -> domain."
+
+[[layering]]
+name = "api-layers"
+order = ["api", "app", "domain"]
+message = "the shapes depend inward only: api -> app -> domain."
+
+# `api` and `infra` are both above app and do not use each other: a shape knows no adapter,
+# and an adapter knows no shape.
+[[restrict-use]]
+name = "api-does-not-use-infra"
+scope = "api"
+deny = ["crate::infra", "crate::infra::**"]
+message = "the shapes of api are made from domain and app values; they do not use an adapter."
+
+[[restrict-use]]
+name = "infra-does-not-use-api"
+scope = "infra"
+deny = ["crate::api", "crate::api::**"]
+message = "an adapter knows no shape of the wire; the mapping is in api."
+
+[[restrict-use]]
+name = "domain-knows-no-api-or-serde"
+scope = "domain"
+deny = [
+    "crate::api", "crate::api::**",
+    "serde", "serde::**", "serde_json", "serde_json::**",
+]
+message = "the domain keeps no serde form: the shapes are in api, behind the feature."
+
+[[restrict-use]]
+name = "app-knows-no-api-or-serde"
+scope = "app"
+deny = [
+    "crate::api", "crate::api::**",
+    "serde", "serde::**", "serde_json", "serde_json::**",
+]
+message = "the use cases keep no serde form: the shapes are in api, behind the feature."
 
 [[restrict-use]]
 name = "pure-domain"
@@ -132,3 +208,107 @@ deny = [
     "crate::wire", "crate::wire::**",
 ]
 message = "the adapters of docnook-store do not use each other; what they share is form and settled, and wire is the S3 API's."
+
+# `docnook-server`. What each part may not name is what it must not decide.
+
+# `http` calls the methods of a grant. It does not name a place, a library or the store,
+# and it builds no status or response: `status` is the one place that does.
+[[restrict-use]]
+name = "server-http-decides-no-status-and-names-no-place"
+scope = "server-http"
+deny = [
+    "axum::http::StatusCode", "axum::http::StatusCode::**",
+    "axum::response::Response", "axum::response::Response::**",
+    "axum::Json", "axum::response::Json",
+    "docnook_store", "docnook_store::**",
+    "docnook_core::app::Library", "docnook_core::app::Library::**",
+    "crate::places", "crate::places::**",
+    "crate::config", "crate::config::**",
+]
+message = "http calls a Grant and returns what status::respond makes: it names no status, no response, no place, no Library and no store."
+
+# `status` knows what a result is, and nothing of where it came from or how the request
+# was read.
+[[restrict-use]]
+name = "server-status-knows-no-place-and-no-http"
+scope = "server-status"
+deny = [
+    "docnook_store", "docnook_store::**",
+    "crate::places", "crate::places::**",
+    "crate::http", "crate::http::**",
+    "crate::config", "crate::config::**",
+]
+message = "status maps outcomes to HTTP; it knows no place, no store and no handler."
+
+# `tokens` decides who a request is, with no HTTP and no store in it.
+[[restrict-use]]
+name = "server-tokens-knows-no-http"
+scope = "server-tokens"
+deny = [
+    "axum", "axum::**",
+    "docnook_store", "docnook_store::**",
+    "crate::http", "crate::http::**",
+    "crate::status", "crate::status::**",
+    "crate::config", "crate::config::**",
+]
+message = "tokens turns a token into a Grant; it knows no HTTP, no status and no store."
+
+# `places` builds the place and counts its reads; it does not know who is asking.
+[[restrict-use]]
+name = "server-places-knows-no-http-and-no-tokens"
+scope = "server-places"
+deny = [
+    "axum", "axum::**",
+    "crate::http", "crate::http::**",
+    "crate::status", "crate::status::**",
+    "crate::tokens", "crate::tokens::**",
+]
+message = "places builds a space's library and counts its reads; it does not know the caller or HTTP."
+
+# `budget` counts bytes and nothing else.
+[[restrict-use]]
+name = "server-budget-counts-only"
+scope = "server-budget"
+deny = [
+    "axum", "axum::**",
+    "docnook_store", "docnook_store::**",
+    "crate::http", "crate::http::**",
+    "crate::status", "crate::status::**",
+    "crate::tokens", "crate::tokens::**",
+    "crate::places", "crate::places::**",
+    "crate::config", "crate::config::**",
+]
+message = "budget counts the bytes the server holds; it knows nothing of who holds them."
+
+# `config` reads values; it builds nothing from them.
+[[restrict-use]]
+name = "server-config-reads-values-only"
+scope = "server-config"
+deny = [
+    "axum", "axum::**",
+    "crate::http", "crate::http::**",
+    "crate::status", "crate::status::**",
+    "crate::tokens", "crate::tokens::**",
+    "crate::places", "crate::places::**",
+    "crate::budget", "crate::budget::**",
+]
+message = "config turns the environment into values; it knows no handler, no place and no token."
+
+# `send` bounds the time of a body of bytes; it knows nothing of who they are for.
+[[restrict-use]]
+name = "server-send-bounds-a-body-only"
+scope = "server-send"
+deny = [
+    # It is a `Listener` of axum's server and nothing else of axum's.
+    "axum::http", "axum::http::**",
+    "axum::response", "axum::response::**",
+    "axum::routing", "axum::routing::**",
+    "axum::Router",
+    "docnook_store", "docnook_store::**",
+    "crate::http", "crate::http::**",
+    "crate::status", "crate::status::**",
+    "crate::tokens", "crate::tokens::**",
+    "crate::places", "crate::places::**",
+    "crate::config", "crate::config::**",
+]
+message = "send gives a body of bytes a time to be sent in; it knows no handler, no status, no place and no token."

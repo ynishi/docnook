@@ -1,0 +1,15 @@
+{
+  "actor": "ynishi",
+  "at": 1796179258319,
+  "expires": null,
+  "frame": [],
+  "id": "01a234a0-6cd6-7726-8ab8-e853514269ef",
+  "kind": "decision",
+  "reason": "Read: REQ-7, SPEC-14 and V-76..V-85 against the server and api tests they name; V-12..V-27 re-read against the changed core library tests (Fetched::Bytes now carries the addition).",
+  "revision": "edd0b1124f382ed4bbffe965345603b271bd255f",
+  "seen": "sha256:430ffb3ec2a067ec91e66eb4ef8ce39e4eea8fe717924fddeb11c91cf43e9498",
+  "seen_address": "d4eb2d1069625909a33ed705b7670c2ea4549c4d",
+  "subject": "01a2276e-bd26-7a26-a1d2-8c3e5f6a7b07",
+  "v": 1,
+  "verb": "approve"
+}

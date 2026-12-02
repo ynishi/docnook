@@ -20,11 +20,9 @@ Nothing is released.
 | crate | role |
 |---|---|
 | `docnook` | Umbrella: the name users depend on and the `docnook` command (`cargo install docnook`). Re-exports the core; the command and what only it needs are behind the default `cli` feature, so a library user writes `default-features = false`. |
-| `docnook-core` | Core (SDK): `domain` (pure types and the rules of their values), `app` (use cases and their ports), `infra` (adapters with real I/O). |
+| `docnook-core` | Core (SDK): `domain` (pure types and the rules of their values), `app` (use cases and their ports), `infra` (adapters with real I/O), and, behind the feature `api`, `api` (the JSON shapes of what crosses a network, and their mapping). |
 | `docnook-store` | The places: the adapters of the `Location` port for object stores (Amazon S3, Backblaze B2, Google Cloud Storage) and the stored form they share. Holds the cloud SDK, so the core does not. |
-
-The service that is hosted for others is a crate of its own, `docnook-server`,
-with its own binary.
+| `docnook-server` | The service that is hosted for others: the HTTP surface over the use cases, one space, one actor and one permission to delete for each token. Not published; it has its own binary, `docnook-server`. |
 
 The layer rules are in `arch-lint.toml` and run with `cargo test`.
 

@@ -102,29 +102,45 @@
 //!   from outside, and the crate `docnook-store` for the places that are
 //!   object stores (Amazon S3, Backblaze B2, Google Cloud Storage), with the
 //!   stored form they share.
+//! - The JSON shapes of what crosses a network boundary, and the one mapping
+//!   between them and the types above: the module `api` of `docnook-core`,
+//!   behind its feature `api` (so it is not in this crate's documentation unless
+//!   the feature is on).
+//! - The service that is hosted for others: the crate `docnook-server`, whose
+//!   crate doc holds its configuration, the token table, the HTTP surface and
+//!   the status of each answer.
 //!
 //! # Layers
 //!
 //! ```text
 //! docnook (lib, and the command with `cli`) ──> docnook-core
 //! docnook-store (the places: S3, B2, GCS) ────> docnook-core
+//! docnook-server (HTTP, tokens, memory) ──────> docnook-core (feature `api`), docnook-store
 //!
 //! docnook-core:   infra ──> app ──> domain
+//!                 api   ──> app ──> domain      (feature `api`; api and infra do not use each other)
+//! docnook-server: http ──> tokens ──> places ──> budget      status: the one mapping to HTTP
 //! ```
 //!
 //! `domain` is pure: it never touches storage, the network or the clock.
 //! `app` reaches the outside world only through its ports. `infra` implements
-//! them. `docnook-store` implements the same port for the object stores and
-//! keeps the cloud SDK and its HTTP stack out of the core; this crate does not
-//! re-export it. The service that is hosted for others is a package of its own,
-//! `docnook-server`; the command a user runs locally, including the MCP
-//! server that speaks over standard input and output and moves files between
-//! the local disk and the hosted service, is this package's binary.
+//! them. `api` gives the values of the domain and of the use cases the shape they
+//! have in JSON, and the domain and `app` know no serde. `docnook-store`
+//! implements the same port for the object stores and keeps the cloud SDK and its
+//! HTTP stack out of the core; this crate does not re-export it. The service that
+//! is hosted for others is a package of its own, `docnook-server`; the command a
+//! user runs locally, including the MCP server that speaks over standard input
+//! and output and moves files between the local disk and the hosted service, is
+//! this package's binary.
 //!
 //! # Security
 //!
 //! - Every call carries a bearer token. The token decides the space, the
-//!   actor name written into entries, and whether deleting is allowed.
+//!   actor name written into entries, and whether deleting is allowed. There
+//!   are two levels of permission: a token reads and writes, and a token that
+//!   may delete also removes and sets aside; a token that may not is refused
+//!   where deleting is asked, and no use case runs for it. The service keeps
+//!   only a digest of each token.
 //! - Storage credentials exist only in the hosted service's configuration.
 //!   A client holds a URL and a token, nothing else.
 //! - A file is named relative to a root directory the operator configures;

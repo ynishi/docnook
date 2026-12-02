@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:7cf209abc667e8c6ed884559d3186957eae494d73fd64a9433606a8bc859a29e",
+      "link": "tests",
+      "name": "crates/docnook-core/tests/library.rs::list_has_documents_with_only_bytes_or_only_entries_once_each",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796179258319,
+  "expires": null,
+  "frame": [
+    {
+      "address": "3e89864071f85d068da2e5ea4253aac1a6305fac",
+      "hash": "sha256:7f98b037697f50438a5b05023cb9f75f524b3736bdc8933f27026e480f9986a9",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "8"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2276e-e6fc-756b-92b2-9306ca9dd2bf"
+    }
+  ],
+  "id": "01a234a0-6d08-73bf-8ccc-ee338a3ddfab",
+  "kind": "decision",
+  "reason": "Read: REQ-7, SPEC-14 and V-76..V-85 against the server and api tests they name; V-12..V-27 re-read against the changed core library tests (Fetched::Bytes now carries the addition).",
+  "revision": "edd0b1124f382ed4bbffe965345603b271bd255f",
+  "seen": "sha256:6e739d7a2187dc45f8444d7e897955a1fcbe75b758c03cd0907a4ca34e00f7a4",
+  "seen_address": "979d45ac862d030485297a0343a8b86d5bea5770",
+  "subject": "01a229e3-c656-73ff-ae4e-d76b73e0f65a",
+  "v": 1,
+  "verb": "approve"
+}

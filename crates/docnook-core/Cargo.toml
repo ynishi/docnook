@@ -10,12 +10,20 @@ homepage.workspace = true
 documentation.workspace = true
 readme.workspace = true
 
+[features]
+# Off by default, so that a library user does not build serde. `docnook-server` and
+# a client of its HTTP surface turn it on for the `api` module.
+api = ["dep:serde", "dep:base64"]
+
 [dependencies]
 bytes.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt"] }
+serde = { workspace = true, optional = true }
+base64 = { version = "0.23.1", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]
 arch-lint.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "macros"] }

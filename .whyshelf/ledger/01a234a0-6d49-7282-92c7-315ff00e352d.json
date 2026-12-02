@@ -1,0 +1,56 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:0233ef892a044048efe22986fe8b14b7d822b85604fb1dc5019eb00b9dd22f6d",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_token_that_may_delete_sets_corrupt_bytes_aside_and_the_document_comes_back",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:cd0331125bbacca9e98e2285aadf01c055d1613e515112a4f411b0af95dac261",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_token_that_may_not_delete_is_forbidden_and_no_use_case_runs",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:7930d97f1d2aaa15fc5c783f68fa97676d079b95412ce8c7a779971e7ee9c2e8",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::what_the_request_got_wrong_or_may_not_do",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796179258319,
+  "expires": null,
+  "frame": [
+    {
+      "address": "abe8bf8703994924ceae1c72496e45163f1065c8",
+      "hash": "sha256:e1d4e53264b6c8a9bb44a84efaf1e069772338f4825aac19f2d7398912352060",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "14"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d14-7c14-9d14-5a8b2c4e7f14"
+    }
+  ],
+  "id": "01a234a0-6d49-7282-92c7-315ff00e352d",
+  "kind": "decision",
+  "reason": "Read: REQ-7, SPEC-14 and V-76..V-85 against the server and api tests they name; V-12..V-27 re-read against the changed core library tests (Fetched::Bytes now carries the addition).",
+  "revision": "edd0b1124f382ed4bbffe965345603b271bd255f",
+  "seen": "sha256:69ee06ca9ce42a26acc26e8a6ba2425eb32e4e30716c3dccaada577e2355a216",
+  "seen_address": "e9ad9dffd55234229aa5f3113fa264e1a95346c5",
+  "subject": "01a2f3a0-1c77-7a77-8b77-c0de00000077",
+  "v": 1,
+  "verb": "approve"
+}

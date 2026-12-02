@@ -12,8 +12,19 @@
 //! - [`app`]: the use cases, and the ports (traits) they need from the outside
 //!   world. Also free of direct I/O.
 //! - [`infra`]: adapters that implement the ports with real I/O.
+//!
+//! # Features
+//!
+//! - `api` (off by default): the module `api`, the JSON shapes of the values that
+//!   cross a network boundary, and the one mapping each way between them and
+//!   [`domain`] and [`app`]. It is a layer beside [`infra`], not above it: it uses
+//!   [`app`] and [`domain`] and never [`infra`], and [`infra`] never uses it.
+//!   The features exist so that a library user does not build serde; the server
+//!   (`docnook-server`) and a client of its HTTP surface turn it on.
 #![warn(missing_docs)]
 
+#[cfg(feature = "api")]
+pub mod api;
 pub mod app;
 pub mod domain;
 pub mod infra;
