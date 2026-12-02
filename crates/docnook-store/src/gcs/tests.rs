@@ -497,7 +497,7 @@ async fn a_set_aside_that_stops_after_the_rewrite_is_finished_by_the_next_call()
     for (nth, fault) in [(2, Fault::After), (3, Fault::Before)] {
         let rig = rig().await;
         let version = created(&rig, 1, b"corrupt").await;
-        rig.fake.inject(nth, fault);
+        rig.fake.stop_at(nth, fault);
         let error = rig
             .location
             .set_aside(&id(1), &version)
@@ -526,7 +526,7 @@ async fn a_set_aside_that_stops_after_the_rewrite_is_finished_by_the_next_call()
 async fn a_set_aside_that_stops_before_the_rewrite_is_done_leaves_the_bytes_on_the_name() {
     let rig = rig().await;
     let version = created(&rig, 1, b"corrupt").await;
-    rig.fake.inject(2, Fault::Before);
+    rig.fake.stop_at(2, Fault::Before);
     rig.location
         .set_aside(&id(1), &version)
         .await
@@ -549,7 +549,7 @@ async fn a_set_aside_that_stops_before_the_rewrite_is_done_leaves_the_bytes_on_t
 async fn a_set_aside_that_stops_after_the_delete_leaves_the_bytes_kept() {
     let rig = rig().await;
     let version = created(&rig, 1, b"corrupt").await;
-    rig.fake.inject(3, Fault::After);
+    rig.fake.stop_at(3, Fault::After);
     rig.location
         .set_aside(&id(1), &version)
         .await
@@ -573,7 +573,7 @@ async fn a_set_aside_that_stops_after_the_delete_leaves_the_bytes_kept() {
 #[tokio::test]
 async fn a_create_that_stops_leaves_nothing_or_the_bytes_that_were_passed() {
     let rig = rig().await;
-    rig.fake.inject(1, Fault::Before);
+    rig.fake.stop_at(1, Fault::Before);
     rig.location
         .create_bytes(&id(1), Bytes::from_static(b"passed"))
         .await
@@ -587,7 +587,7 @@ async fn a_create_that_stops_leaves_nothing_or_the_bytes_that_were_passed() {
         Created::Created
     );
 
-    rig.fake.inject(1, Fault::After);
+    rig.fake.stop_at(1, Fault::After);
     rig.location
         .create_bytes(&id(2), Bytes::from_static(b"passed"))
         .await
@@ -616,7 +616,7 @@ async fn a_create_that_stops_leaves_nothing_or_the_bytes_that_were_passed() {
 async fn a_delete_that_stops_leaves_the_bytes_or_deletes_them() {
     let rig = rig().await;
     created(&rig, 1, b"kept").await;
-    rig.fake.inject(1, Fault::Before);
+    rig.fake.stop_at(1, Fault::Before);
     rig.location
         .delete_bytes(&id(1))
         .await
@@ -625,7 +625,7 @@ async fn a_delete_that_stops_leaves_the_bytes_or_deletes_them() {
         rig.fake.object(&bytes_key(1)),
         Some(Bytes::from_static(b"kept"))
     );
-    rig.fake.inject(1, Fault::After);
+    rig.fake.stop_at(1, Fault::After);
     rig.location
         .delete_bytes(&id(1))
         .await
@@ -637,13 +637,13 @@ async fn a_delete_that_stops_leaves_the_bytes_or_deletes_them() {
 #[tokio::test]
 async fn an_append_that_stops_stores_the_entry_or_not_and_a_repeat_is_one_item() {
     let rig = rig().await;
-    rig.fake.inject(1, Fault::Before);
+    rig.fake.stop_at(1, Fault::Before);
     rig.location
         .append(&entry(1, 1))
         .await
         .expect_err("the call stopped");
     assert!(rig.location.entries(&id(1)).await.expect("read").is_empty());
-    rig.fake.inject(1, Fault::After);
+    rig.fake.stop_at(1, Fault::After);
     rig.location
         .append(&entry(1, 1))
         .await
@@ -716,6 +716,262 @@ async fn a_call_is_cut_short_as_a_whole_when_the_time_of_the_operation_runs_out(
     );
 }
 
+#[tokio::test]
+async fn a_delete_answered_412_for_a_generation_that_is_gone_is_told_apart_by_the_metadata() {
+    // The documentation does not say whether a generation that the name does not hold is
+    // answered 404 or 412; here the place says 412, to the rewrite and to the delete.
+    for holds_another in [true, false] {
+        let rig = rig().await;
+        rig.fake.answer_412_for_a_generation_that_is_gone();
+        let version = created(&rig, 1, b"read").await;
+        rig.location.delete_bytes(&id(1)).await.expect("deleted");
+        if holds_another {
+            created(&rig, 1, b"written after").await;
+        }
+        let before = rig.fake.requests().len();
+        let outcome = rig
+            .location
+            .set_aside(&id(1), &version)
+            .await
+            .expect("answered");
+        let wanted = if holds_another {
+            SetAsideOutcome::Changed
+        } else {
+            SetAsideOutcome::Gone
+        };
+        assert_eq!(outcome, wanted, "{holds_another}");
+        // The delete was reached and answered 412, and the metadata decided.
+        let requests = rig.fake.requests();
+        let sent = &requests[before..];
+        assert!(
+            sent.iter().any(|r| r.method == "DELETE"),
+            "{holds_another}: the delete was not made"
+        );
+        assert_eq!(
+            sent.last().map(|r| (r.method.as_str(), param(r, "alt"))),
+            Some(("GET", None)),
+            "{holds_another}: the metadata was asked last"
+        );
+        // Nothing was taken off, and nothing of what the name holds was touched.
+        assert_eq!(rig.fake.object(&aside_key(1, &version)), None);
+        assert_eq!(
+            rig.fake.object(&bytes_key(1)),
+            holds_another.then(|| Bytes::from_static(b"written after"))
+        );
+    }
+}
+
+// ---- a request answered with a server error is made again ----
+
+fn uploads(rig: &Rig) -> usize {
+    rig.fake
+        .requests()
+        .iter()
+        .filter(|r| r.method == "POST" && r.key.starts_with("upload/"))
+        .count()
+}
+
+#[tokio::test]
+async fn a_create_succeeds_after_one_server_error() {
+    let rig = rig().await;
+    rig.fake.inject(1, Fault::Before);
+    assert_eq!(
+        rig.location
+            .create_bytes(&id(1), Bytes::from_static(b"x"))
+            .await
+            .expect("created at the second request"),
+        Created::Created
+    );
+    assert_eq!(uploads(&rig), 2);
+    assert_eq!(
+        rig.fake.object(&bytes_key(1)),
+        Some(Bytes::from_static(b"x"))
+    );
+}
+
+#[tokio::test]
+async fn a_create_made_again_after_a_lost_answer_says_neither_created_nor_already_there() {
+    let rig = rig().await;
+    // The first request is applied and answered with an error; the second finds the name
+    // taken, by the first or by another call, and cannot tell which.
+    rig.fake.inject(1, Fault::After);
+    let error = rig
+        .location
+        .create_bytes(&id(1), Bytes::from_static(b"x"))
+        .await
+        .expect_err("neither answer is known to be true");
+    assert_eq!(error.kind(), LocationErrorKind::Unavailable);
+    assert_eq!(
+        rig.fake.object(&bytes_key(1)),
+        Some(Bytes::from_static(b"x"))
+    );
+    // A create that is not made again still answers that the name was taken.
+    assert_eq!(
+        rig.location
+            .create_bytes(&id(1), Bytes::from_static(b"y"))
+            .await
+            .expect("answered"),
+        Created::AlreadyExists
+    );
+}
+
+#[tokio::test]
+async fn an_append_made_again_after_a_lost_answer_is_the_entry_stored_once() {
+    let rig = rig().await;
+    rig.fake.inject(1, Fault::After);
+    rig.location
+        .append(&entry(1, 1))
+        .await
+        .expect("stored by the first request");
+    assert_eq!(rig.location.entries(&id(1)).await.expect("read").len(), 1);
+}
+
+#[tokio::test]
+async fn a_read_succeeds_after_one_server_error() {
+    // The calls of a read: the metadata and the media.
+    for nth in [1, 2] {
+        let rig = rig().await;
+        created(&rig, 1, b"bytes").await;
+        rig.fake.inject(nth, Fault::Before);
+        let stored = rig
+            .location
+            .bytes(&id(1))
+            .await
+            .expect("read")
+            .expect("bytes are there");
+        assert_eq!(stored.bytes(), &Bytes::from_static(b"bytes"), "{nth}");
+    }
+}
+
+#[tokio::test]
+async fn a_set_aside_succeeds_after_one_server_error_in_any_of_its_requests() {
+    // The requests: the two of the rewrite, and the delete.
+    for (nth, fault) in [
+        (1, Fault::Before),
+        (2, Fault::Before),
+        (2, Fault::After),
+        (3, Fault::Before),
+    ] {
+        let rig = rig().await;
+        let version = created(&rig, 1, b"corrupt").await;
+        rig.fake.inject(nth, fault);
+        let outcome = rig
+            .location
+            .set_aside(&id(1), &version)
+            .await
+            .expect("set aside in spite of the error");
+        assert_eq!(outcome, SetAsideOutcome::Moved, "{nth} {fault:?}");
+        let (name, kept) = held(&rig, 1, &version);
+        assert_eq!(name, None, "{nth} {fault:?}");
+        assert_eq!(
+            kept,
+            Some(Bytes::from_static(b"corrupt")),
+            "{nth} {fault:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_set_aside_whose_delete_was_applied_and_answered_with_an_error_says_neither_moved_nor_gone()
+ {
+    let rig = rig().await;
+    let version = created(&rig, 1, b"corrupt").await;
+    // The delete is applied and answered with an error; made again, it finds the
+    // generation gone, by this call or by another, and cannot tell which.
+    rig.fake.inject(3, Fault::After);
+    let error = rig
+        .location
+        .set_aside(&id(1), &version)
+        .await
+        .expect_err("neither Moved nor Gone is known to be true");
+    assert_eq!(error.kind(), LocationErrorKind::Unavailable);
+    let (name, kept) = held(&rig, 1, &version);
+    assert_eq!(name, None);
+    assert_eq!(kept, Some(Bytes::from_static(b"corrupt")));
+}
+
+#[tokio::test]
+async fn a_create_whose_doubt_came_before_a_conflict_says_neither_created_nor_already_there() {
+    let rig = rig().await;
+    // The first request is applied and answered with an error, the second meets a
+    // conflict, and the try after the conflict finds the name taken.
+    rig.fake.inject(1, Fault::After);
+    rig.fake.inject(2, Fault::Conflict);
+    let error = rig
+        .location
+        .create_bytes(&id(1), Bytes::from_static(b"x"))
+        .await
+        .expect_err("neither answer is known to be true");
+    assert_eq!(error.kind(), LocationErrorKind::Unavailable);
+    assert_eq!(uploads(&rig), 3);
+    assert_eq!(
+        rig.fake.object(&bytes_key(1)),
+        Some(Bytes::from_static(b"x"))
+    );
+}
+
+#[tokio::test]
+async fn as_many_server_errors_in_a_row_as_there_are_attempts_end_in_unavailable() {
+    let attempts = crate::settled::ROUNDS;
+    // One fewer in a row passes, and the request is made `attempts` times in all.
+    let passing = rig().await;
+    created(&passing, 1, b"bytes").await;
+    passing.fake.inject_run(1, attempts - 1, Fault::Before);
+    let before = passing.fake.requests().len();
+    passing
+        .location
+        .bytes(&id(1))
+        .await
+        .expect("the last attempt");
+    // The metadata took `attempts` requests, and the media one.
+    assert_eq!(passing.fake.requests().len() - before, attempts + 1);
+
+    let rig = rig().await;
+    created(&rig, 1, b"bytes").await;
+    rig.fake.inject_run(1, attempts, Fault::Before);
+    let before = rig.fake.requests().len();
+    let error = rig
+        .location
+        .bytes(&id(1))
+        .await
+        .expect_err("every attempt failed");
+    assert_eq!(error.kind(), LocationErrorKind::Unavailable);
+    // Exactly `attempts` requests, no more.
+    assert_eq!(rig.fake.requests().len() - before, attempts);
+}
+
+#[tokio::test]
+async fn the_waits_between_attempts_end_with_the_time_of_the_operation() {
+    let timeouts = Timeouts::new(Duration::from_secs(5), Duration::from_millis(120));
+    let rig = rig_with(timeouts).await;
+    rig.fake.stop_at(1, Fault::Before);
+    let before = rig.fake.requests().len();
+    let error = rig
+        .location
+        .bytes(&id(1))
+        .await
+        .expect_err("the operation ran out of time");
+    assert_eq!(error.kind(), LocationErrorKind::Unavailable);
+    // The two waits are at least 50 ms and 100 ms, more than the 120 ms of the
+    // operation together: the last request is never made.
+    assert!(rig.fake.requests().len() - before < crate::settled::ROUNDS);
+}
+
+#[tokio::test]
+async fn a_failure_that_is_not_a_server_error_is_not_made_again() {
+    let rig = rig().await;
+    let before = rig.fake.requests().len();
+    // `409` is not one of them: it is the conflict the writes try once more themselves.
+    rig.fake.inject_run(1, 5, Fault::Conflict);
+    let error = rig
+        .location
+        .bytes(&id(1))
+        .await
+        .expect_err("a conflict is not passed");
+    assert_eq!(error.kind(), LocationErrorKind::Unavailable);
+    assert_eq!(rig.fake.requests().len() - before, 1);
+}
+
 // ---- the construction conditions ----
 
 #[tokio::test]
@@ -778,7 +1034,7 @@ async fn a_status_of_the_place_becomes_the_kind_of_error_the_form_says() {
         other => panic!("expected the bucket to be refused, got {other:?}"),
     }
     let rig = rig().await;
-    rig.fake.inject(1, Fault::Before);
+    rig.fake.stop_at(1, Fault::Before);
     let error = rig
         .location
         .bytes(&id(1))

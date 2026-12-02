@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:817124985fa8a5ba5291fcdead01f1d796ea7e61ee25058d73f8967f0a7a0a83",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::s1_other_content_is_not_taken_off",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:047f18a63e9df8289444d3157dffb5303ba0cb40b853b7ae5364fa974e4383ce",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::s1_the_same_content_is_taken_off_or_left",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:07025084a940763023acc87d55936abdb3f1d01a88aa6f54317a9de5b0f09338",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::s1_other_content_is_not_taken_off",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:de2d0539d2f9fa5ea99d607226322112ccb4f56fa6da473fb4b8e95ab524d55c",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::s1_the_same_content_is_taken_off_or_left",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796173226468,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23444-62e3-76e4-9f6b-c7fcecb39bf9",
+  "kind": "decision",
+  "reason": "Read: the GCS retry rules in docnook_store::gcs and form::retryable, V-71 and V-75 against the tests they name; SPEC-13 and V-49..V-74 re-read against the changed store crate.",
+  "revision": "a588c8522fd8a45e9d27271f3b81981b8e5fbedd",
+  "seen": "sha256:d5cf86440490c7a97185ed21e11d2bb003b3af0bfe932b952da220b485db512f",
+  "seen_address": "ed264dc2a60157b7adc014416bbfbe515d740740",
+  "subject": "01a2f3a0-1c54-7a54-8b54-c0de00000054",
+  "v": 1,
+  "verb": "approve"
+}

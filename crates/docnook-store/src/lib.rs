@@ -120,13 +120,21 @@
 //! - Every client gets timeouts when it is built ([`Timeouts`]); a call that
 //!   waits longer ends with an error of kind
 //!   [`Unavailable`](docnook_core::app::LocationErrorKind::Unavailable).
-//! - The client does not retry. A conditional write whose answer was lost and
-//!   that was sent again would answer "already there" for bytes that the same
-//!   call stored, and `create_bytes` would say `AlreadyExists` where C3 says
+//! - The clients of S3 and B2 do not retry. A conditional write whose answer was
+//!   lost and that was sent again would answer "already there" for bytes that the
+//!   same call stored, and `create_bytes` would say `AlreadyExists` where C3 says
 //!   `Created`. A call that fails returns the error and leaves a state G3 lists;
 //!   calling again is the caller's.
 //! - The GCS adapter bounds a request by the `attempt` and a whole call by the
-//!   `operation`, since it makes several requests for one call.
+//!   `operation`, since it makes several requests for one call. It makes a
+//!   request again after a server error, `429` or `408`, as the retry strategy
+//!   of the API allows for a read and for a write that carries a generation
+//!   precondition (all of its writes do but the delete of `delete_bytes`, whose
+//!   repeat finds nothing, D2), at most `ROUNDS` times in all and with a growing,
+//!   random wait; a `create_bytes` that would have to guess between `Created` and
+//!   `AlreadyExists` after that, and a `set_aside` that would have to guess
+//!   between `Moved` and `Gone`, return `Unavailable` instead.
+//!   See [`gcs`].
 //! - For a place with an endpoint of its own ([`Place::with_endpoint`], as B2
 //!   has), the checksum of a request is made only where the API requires it,
 //!   since the places that are not AWS do not all take the newer default.

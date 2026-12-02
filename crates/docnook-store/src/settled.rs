@@ -1,8 +1,9 @@
 //! What a call to a place came to when it did not do what the adapter asked,
 //! shared by every adapter whatever the protocol it speaks.
 //!
-//! A [`Settled`] holds the [`Reply`] that [`form::reply`] made of the answer
-//! (the one place a status is read) and the place's own error as the source, so
+//! A [`Settled`] holds the [`Reply`] that [`form::reply`] made of the answer,
+//! whether [`form::retryable`] says it may pass if made again (the form is the
+//! one place a status is read), and the place's own error as the source, so
 //! that an adapter branches on the [`Reply`] and, when it does not branch,
 //! turns the whole into a [`LocationError`] whose kind the reply decided.
 
@@ -24,6 +25,10 @@ use crate::form::{self, Answer, Reply};
 /// - the set-aside of the GCS adapter (a conflict, or the name changed under
 ///   the rewrite or the delete).
 ///
+/// It also bounds the requests of one operation of the GCS adapter that is made
+/// again after a server error, `429` or `408` (see [`form::retryable`]): that
+/// many requests in all, the first included, each after a longer wait.
+///
 /// It does not bound the retry of a conflict in `put_new` of the S3 and GCS
 /// adapters (the write of `create_bytes` and of `append`): that retries a
 /// conflict once, and a second conflict is reported.
@@ -40,6 +45,8 @@ struct Missing {
 #[derive(Debug)]
 pub(crate) struct Settled {
     reply: Reply,
+    retryable: bool,
+    after_retry: bool,
     source: Box<dyn Error + Send + Sync>,
 }
 
@@ -54,8 +61,29 @@ impl Settled {
         };
         Self {
             reply,
+            retryable: form::retryable(answer),
+            after_retry: false,
             source: Box::new(source),
         }
+    }
+
+    /// Whether the request may pass if it is made again ([`form::retryable`]).
+    pub(crate) fn retryable(&self) -> bool {
+        self.retryable
+    }
+
+    /// Marks that this is the answer to a request that was made again after an
+    /// earlier one had failed in a way that may have applied it.
+    pub(crate) fn after_retry(mut self) -> Self {
+        self.after_retry = true;
+        self
+    }
+
+    /// Whether an earlier request of the same call may have been applied
+    /// without its answer being known, so that a failed precondition may be the
+    /// effect of the call itself.
+    pub(crate) fn answer_may_be_lost(&self) -> bool {
+        self.after_retry
     }
 
     /// What the answer means. Never [`Reply::Ok`]: a call that was done is not
@@ -82,6 +110,8 @@ impl Settled {
     ) -> Self {
         Self {
             reply: Reply::Failed(kind),
+            retryable: false,
+            after_retry: false,
             source: Box::new(source),
         }
     }

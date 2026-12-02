@@ -1,0 +1,77 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:7ffe3c01903e02738eaaf69ca8742a87130d7c246b40bc2653754a20ade1f23f",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_create_that_stops_leaves_nothing_or_the_bytes_that_were_passed",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:7f12e76ff9def61502524574d4348e5ef174d0565cd263b8c76709fec1ac75f3",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_delete_that_stops_leaves_the_bytes_or_deletes_them",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0be181cdafc4b9fc5ef213db0f2f25d0bf82074e435f24d1c891822b89271a4a",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_set_aside_that_stops_after_the_delete_leaves_the_bytes_kept",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:c2f952715dcd864aea51afe792b66f4f022519ac5534c0ce28d7ace42ed531bb",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_set_aside_that_stops_after_the_rewrite_is_finished_by_the_next_call",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:dfc0e8ee14467a7608f33b392accdcc81a9ab0b7c85986d41d01cb9b450bba3a",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a_set_aside_that_stops_before_the_rewrite_is_done_leaves_the_bytes_on_the_name",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1e355b6af010dc469487b819f59841217bf374c61c5dbff86ac5b7940bfcdc55",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::an_append_that_stops_stores_the_entry_or_not_and_a_repeat_is_one_item",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796173226468,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23444-635f-71ae-b2fa-94cbc3d1207d",
+  "kind": "decision",
+  "reason": "Read: the GCS retry rules in docnook_store::gcs and form::retryable, V-71 and V-75 against the tests they name; SPEC-13 and V-49..V-74 re-read against the changed store crate.",
+  "revision": "a588c8522fd8a45e9d27271f3b81981b8e5fbedd",
+  "seen": "sha256:4a9f8960e3b55f10e31b4be0c5191f8b7adea25794942b541a10b0f143866120",
+  "seen_address": "a68e1abba7eff94c43aa5eac27f07bef561c9f9a",
+  "subject": "01a2f3a0-1c70-7a70-8b70-c0de00000070",
+  "v": 1,
+  "verb": "approve"
+}

@@ -45,8 +45,9 @@
 //!                  (PreconditionFailed: the aside key is there, or the name is not as read;
 //!                   the delete below decides which)
 //!                then delete of the name, generation=v, ifGenerationMatch=v
-//!                  done -> Moved   PreconditionFailed -> Changed
-//!                  NotFound -> metadata: nothing -> Gone, another generation -> Changed
+//!                  done -> Moved
+//!                  NotFound or PreconditionFailed -> metadata:
+//!                    nothing -> Gone, another generation -> Changed
 //!                rewrite NotFound: the same question of the metadata
 //! delete_bytes   delete                            NotFound is success (D2)
 //! append         upload, ifGenerationMatch=0       PreconditionFailed: the same item is there
@@ -65,9 +66,10 @@
 //!   `PreconditionFailed`) and goes on to the delete (G3).
 //! - A delete that names a generation the name does not hold is answered
 //!   `NotFound` or `PreconditionFailed`, and which of the two is not something
-//!   the documentation fixes. The adapter does not rely on it: `NotFound` is
-//!   asked of the metadata, which says whether the name holds nothing (`Gone`)
-//!   or another generation (`Changed`), as S4 needs.
+//!   the documentation fixes, and neither says what the name holds. The adapter
+//!   does not rely on either: both are asked of the metadata, which says whether
+//!   the name holds nothing (`Gone`) or another generation (`Changed`), as S4
+//!   needs.
 //! - Reads are of the object as it is now, and the place is strongly consistent
 //!   for them (G0).
 //!
@@ -76,10 +78,31 @@
 //! - A read is two requests (the metadata and the media), and a name that is
 //!   deleted and written between them is read again, up to three times, and
 //!   then reported as `Unavailable`.
-//! - Calls are not retried by the client, as for
-//!   [`AwsS3Location`](crate::s3::AwsS3Location). A request waits at most the
-//!   `attempt` of the [`Timeouts`], and a whole call at most the `operation`;
-//!   a call that is cut short leaves a state G3 lists.
+//! - A request that is answered with a server error (`5xx`), `429` or `408` is
+//!   made again, as the retry strategy of the API
+//!   (<https://cloud.google.com/storage/docs/retry-strategy>) allows for a request
+//!   that is safe to repeat: every read, and every write that carries a
+//!   generation precondition, which is every write this adapter makes but the
+//!   delete of `delete_bytes`. That delete names no generation; made again after
+//!   it was applied, it finds nothing, which is D2, and a `create_bytes` of the
+//!   same id that runs at the same time is not promised by D1. It is
+//!   made at most `ROUNDS` (3) times in all, with a wait that doubles from 100 ms
+//!   and is random between a half of it and all of it, and the wait is cut short by
+//!   the `operation` of the [`Timeouts`]; the last error is the one returned. A
+//!   timeout or a failure to reach the place is not made again. This is the
+//!   difference from [`AwsS3Location`](crate::s3::AwsS3Location), whose client
+//!   does not retry. A write that is made again after a server error may have been
+//!   applied by the first request, and the precondition then fails because of it:
+//!   a rewrite of `set_aside` that finds its aside key taken goes on to the
+//!   delete, as for a call that stopped midway; a delete of `set_aside` that finds
+//!   the generation gone could not say `Moved` (S5) or `Gone` (S3, S4) truly, and
+//!   returns an error of kind `Unavailable` with the name clear and the bytes kept
+//!   under the aside key; an `append` takes it as the entry that is stored; and a
+//!   `create_bytes`, which could not say `Created` or `AlreadyExists` truly, returns
+//!   an error of kind `Unavailable` and leaves the bytes stored, also when the
+//!   doubt came before a conflict that it tried once more.
+//! - A request waits at most the `attempt` of the [`Timeouts`], and a whole call
+//!   at most the `operation`; a call that is cut short leaves a state G3 lists.
 //! - `entries` reads the items of one document one after the other.
 //! - The tests run against a stand-in of the JSON API that copies its
 //!   documentation, and, when `DOCNOOK_TEST_GCS_ENDPOINT` names one, against
@@ -95,6 +118,7 @@
 //! which condition of the bucket failed.
 
 use std::future::Future;
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -187,6 +211,41 @@ struct CallTimeout(Duration);
 #[derive(Debug, Error)]
 #[error("the name went on changing, or conflicting, under the call")]
 struct StillChanging;
+
+/// A request that was made again after it may have been applied found the
+/// place's precondition failed, or the generation gone, which it cannot tell
+/// from its own effect.
+#[derive(Debug, Error)]
+#[error(
+    "a request made again after it may have been applied found its own effect, or another call's"
+)]
+struct AnswerLost;
+
+/// What `put_new` came to.
+enum Put {
+    /// The request that stored the bytes was answered.
+    Stored,
+    /// The name was taken, and no request of the call had been made twice.
+    Existed,
+    /// The name was taken, and a request had been made again after a server
+    /// error: the call may have stored it itself.
+    Doubtful,
+}
+
+/// How long the wait before the first request that is made again may be at most;
+/// the wait doubles with each, and is a random time between half of it and all.
+const BACKOFF: Duration = Duration::from_millis(100);
+
+/// Waits before request number `attempt + 1` (counting from 0 the first that was
+/// made again): exponential, with jitter so that calls that failed together do
+/// not come back together. The wait is cut short by the time of the operation.
+async fn backoff(attempt: usize) {
+    let ceiling = BACKOFF.saturating_mul(1u32 << attempt.min(16));
+    let spread = RandomState::new().build_hasher().finish();
+    let half = ceiling / 2;
+    let jitter = half.mul_f64((spread % 1000) as f64 / 1000.0);
+    tokio::time::sleep(half + jitter).await;
+}
 
 /// A number that the API writes as text and an emulator may write as a number.
 #[derive(Deserialize)]
@@ -382,13 +441,16 @@ impl GcsLocation {
             Ok(CacheableResource::NotModified) => Ok(HeaderMap::new()),
             // Credentials that could not be had this time may be had later; others are refused.
             Err(error) if error.is_transient() => Err(Settled::answered(Answer::Transport, error)),
-            Err(error) => Err(Settled::answered(Answer::Status(401), error)),
+            Err(error) => Err(Settled::answered(Answer::CredentialsRefused, error)),
         }
     }
 
-    /// Sends a request with the credentials' headers, and gives the answer
+    /// Sends one request with the credentials' headers, and gives the answer
     /// when its status says it was done.
-    async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, Settled> {
+    async fn send_once(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, Settled> {
         let request = request.headers(self.auth().await?);
         let response = request.send().await.map_err(transport)?;
         let status = response.status().as_u16();
@@ -401,6 +463,37 @@ impl GcsLocation {
         }
     }
 
+    /// Sends the request `build` makes, and again, up to [`ROUNDS`] requests in
+    /// all, while the answer is one of those that [`form::retryable`] says may
+    /// pass, waiting longer between one and the next.
+    ///
+    /// Only requests that are safe to make again are sent through it, as the
+    /// retry strategy of the API has it: reads, and writes that carry a
+    /// generation precondition, which every write of this adapter does but the
+    /// delete of `delete_bytes`, whose repeat finds nothing (D2). A
+    /// request that is made again after it may have been applied marks the
+    /// error it ends with ([`Settled::answer_may_be_lost`]), since a
+    /// precondition that then fails may be the effect of the request itself.
+    async fn send(
+        &self,
+        build: impl Fn() -> reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, Settled> {
+        let mut attempt = 0;
+        let mut made_again = false;
+        loop {
+            match self.send_once(build()).await {
+                Ok(response) => return Ok(response),
+                Err(settled) if settled.retryable() && attempt + 1 < ROUNDS => {
+                    made_again = true;
+                    backoff(attempt).await;
+                    attempt += 1;
+                }
+                Err(settled) if made_again => return Err(settled.after_retry()),
+                Err(settled) => return Err(settled),
+            }
+        }
+    }
+
     async fn read_body(response: reqwest::Response) -> Result<Bytes, Settled> {
         response.bytes().await.map_err(transport)
     }
@@ -408,7 +501,7 @@ impl GcsLocation {
     /// `buckets.get`.
     async fn bucket_info(&self) -> Result<BucketInfo, Settled> {
         let url = format!("{}?fields=versioning,softDeletePolicy", self.bucket_url());
-        let response = self.send(self.http.get(url)).await?;
+        let response = self.send(|| self.http.get(&url)).await?;
         parse(&Self::read_body(response).await?)
     }
 
@@ -426,18 +519,20 @@ impl GcsLocation {
             enc(&self.bucket),
             enc(key)
         );
-        let request = self
-            .http
-            .post(url)
-            .header(CONTENT_TYPE, "application/octet-stream")
-            .body(body);
-        self.send(request).await.map(|_| ())
+        self.send(|| {
+            self.http
+                .post(&url)
+                .header(CONTENT_TYPE, "application/octet-stream")
+                .body(body.clone())
+        })
+        .await
+        .map(|_| ())
     }
 
     /// `objects.get` without the media: the generation and the size.
     async fn meta(&self, key: &str) -> Result<ObjectMeta, Settled> {
         let url = format!("{}?fields=generation,size", self.object_url(key));
-        let response = self.send(self.http.get(url)).await?;
+        let response = self.send(|| self.http.get(&url)).await?;
         parse(&Self::read_body(response).await?)
     }
 
@@ -448,7 +543,7 @@ impl GcsLocation {
             url.push_str("&generation=");
             url.push_str(generation);
         }
-        let response = self.send(self.http.get(url)).await?;
+        let response = self.send(|| self.http.get(&url)).await?;
         Self::read_body(response).await
     }
 
@@ -471,7 +566,7 @@ impl GcsLocation {
                 sep = '&';
             }
         }
-        self.send(self.http.delete(url)).await.map(|_| ())
+        self.send(|| self.http.delete(&url)).await.map(|_| ())
     }
 
     /// `objects.rewrite` of `from` at `generation` to `to`, which is done only
@@ -491,12 +586,14 @@ impl GcsLocation {
                 url.push_str("&rewriteToken=");
                 url.push_str(&enc(token));
             }
-            let request = self
-                .http
-                .post(url)
-                .header(CONTENT_TYPE, "application/json")
-                .body("{}");
-            let response = self.send(request).await?;
+            let response = self
+                .send(|| {
+                    self.http
+                        .post(&url)
+                        .header(CONTENT_TYPE, "application/json")
+                        .body("{}")
+                })
+                .await?;
             let step: RewriteStep = parse(&Self::read_body(response).await?)?;
             if step.done {
                 return Ok(());
@@ -527,7 +624,7 @@ impl GcsLocation {
                 url.push_str("&pageToken=");
                 url.push_str(&enc(&token));
             }
-            let response = self.send(self.http.get(url)).await?;
+            let response = self.send(|| self.http.get(&url)).await?;
             let page: Listing = parse(&Self::read_body(response).await?)?;
             names.extend(page.items.into_iter().map(|item| item.name));
             match page.next_page_token {
@@ -553,18 +650,24 @@ impl GcsLocation {
         }
     }
 
-    /// `upload` of one key that stores only where nothing is: `true` when this
-    /// call stored it.
-    async fn put_new(&self, key: &str, bytes: &Bytes) -> Result<bool, Settled> {
+    /// `upload` of one key that stores only where nothing is, and what came of
+    /// it. A conflict is tried once more; a request of the first try that may
+    /// have been applied keeps the second try in doubt too.
+    async fn put_new(&self, key: &str, bytes: &Bytes) -> Result<Put, Settled> {
         let mut conflicts = 0;
+        let mut may_be_lost = false;
         loop {
             match self.upload(key, bytes.clone(), true).await {
-                Ok(()) => return Ok(true),
-                Err(settled) => match settled.reply() {
-                    Reply::PreconditionFailed => return Ok(false),
-                    Reply::Conflict if conflicts == 0 => conflicts += 1,
-                    _ => return Err(settled),
-                },
+                Ok(()) => return Ok(Put::Stored),
+                Err(settled) => {
+                    may_be_lost |= settled.answer_may_be_lost();
+                    match settled.reply() {
+                        Reply::PreconditionFailed if may_be_lost => return Ok(Put::Doubtful),
+                        Reply::PreconditionFailed => return Ok(Put::Existed),
+                        Reply::Conflict if conflicts == 0 => conflicts += 1,
+                        _ => return Err(settled),
+                    }
+                }
             }
         }
     }
@@ -589,8 +692,16 @@ impl Location for GcsLocation {
         self.bounded(async {
             let key = self.keys.bytes(id);
             match self.put_new(&key, &bytes).await {
-                Ok(true) => Ok(Created::Created),
-                Ok(false) => Ok(Created::AlreadyExists),
+                Ok(Put::Stored) => Ok(Created::Created),
+                Ok(Put::Existed) => Ok(Created::AlreadyExists),
+                // A request that was made again after it may have been applied found
+                // the name taken: by this call, or by another. Neither answer is
+                // known to be true, so none is given; the bytes are stored in
+                // either case, as G3 lists for a call that returns an error.
+                Ok(Put::Doubtful) => Err(LocationError::new(
+                    LocationErrorKind::Unavailable,
+                    AnswerLost,
+                )),
                 Err(settled) => Err(settled.into_error()),
             }
         })
@@ -688,8 +799,23 @@ impl Location for GcsLocation {
                 match self.delete(&from, Some(generation), Some(generation)).await {
                     Ok(()) => return Ok(SetAsideOutcome::Moved),
                     Err(settled) => match settled.reply() {
-                        Reply::PreconditionFailed => return Ok(SetAsideOutcome::Changed),
-                        Reply::NotFound => {
+                        // A delete made again after it may have been applied finds
+                        // the generation gone, by this call or by another: neither
+                        // `Moved` (S5) nor `Changed` or `Gone` (S3, S4) is known to be
+                        // true, so none is given. The bytes are kept under the aside
+                        // key, as the method lists for a call that stops midway.
+                        Reply::NotFound | Reply::PreconditionFailed
+                            if settled.answer_may_be_lost() =>
+                        {
+                            return Err(LocationError::new(
+                                LocationErrorKind::Unavailable,
+                                AnswerLost,
+                            ));
+                        }
+                        // Which of the two the place answers for a generation the name
+                        // does not hold is not fixed, and neither says what the name
+                        // holds: ask the metadata.
+                        Reply::NotFound | Reply::PreconditionFailed => {
                             if let Some(outcome) =
                                 self.what_is_there(&from, Some(generation)).await?
                             {

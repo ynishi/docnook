@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:ecadb386d7bd19f015d4b01637472000bd2117baa8f379fea6b59e71e147c796",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::a_place_that_does_not_answer_ends_the_call_as_unavailable",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:d9659132f6044062f1a5917993cafdc56b098f607c8c5fbf80cb2c02b72f11ea",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::a_conflict_is_tried_once_more_and_then_reported",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:73dbe5259ba8fac431871be35f3f6ffbac536398a7dd0f4b0186258b5d364df6",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::a_place_that_does_not_answer_ends_the_call_as_unavailable",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3d19e77bb3bb2cc6c54e3b87d713558677221a17388fab3a55308284405e5cbd",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::the_client_has_timeouts_no_retries_and_a_checksum_rule_for_a_custom_endpoint",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796173226468,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23444-6331-7197-82f7-be0dcbee0d54",
+  "kind": "decision",
+  "reason": "Read: the GCS retry rules in docnook_store::gcs and form::retryable, V-71 and V-75 against the tests they name; SPEC-13 and V-49..V-74 re-read against the changed store crate.",
+  "revision": "a588c8522fd8a45e9d27271f3b81981b8e5fbedd",
+  "seen": "sha256:0c79a7d2c8f0a79a3e06452b14e62fc99572141ee5eb4d912a2347af334c5dd7",
+  "seen_address": "d7fc2d040a09f08e7cb500ac2d56c43457cfd2cd",
+  "subject": "01a2f3a0-1c64-7a64-8b64-c0de00000064",
+  "v": 1,
+  "verb": "approve"
+}

@@ -676,6 +676,9 @@ pub enum Answer {
     Timeout,
     /// The call did not reach the place, or the connection broke.
     Transport,
+    /// The credentials the call needs were refused or could not be made, so
+    /// that nothing was sent.
+    CredentialsRefused,
     /// The call failed before it was sent or the answer cannot be read, and
     /// no status is known.
     Other,
@@ -699,6 +702,20 @@ pub enum Reply {
     Failed(LocationErrorKind),
 }
 
+/// Whether a request that got `answer` may pass if it is made again, so that an
+/// adapter whose requests are safe to repeat makes it again: a status that
+/// [`reply`] says is a failure of kind `Unavailable` (the table there: a server
+/// error, `429`, `408`). The statuses are listed in [`reply`] and nowhere else.
+///
+/// A timeout and a failure to reach the place are not retryable, though their
+/// reply is `Unavailable` too: whether the request was applied is then not known,
+/// and an adapter that wants to make it again anyway says so itself.
+#[must_use]
+pub fn retryable(answer: Answer) -> bool {
+    matches!(answer, Answer::Status(_))
+        && reply(answer) == Reply::Failed(LocationErrorKind::Unavailable)
+}
+
 /// What `answer` means.
 ///
 /// | answer | reply |
@@ -707,7 +724,7 @@ pub enum Reply {
 /// | 412 | [`Reply::PreconditionFailed`] |
 /// | 404 | [`Reply::NotFound`] |
 /// | 409 | [`Reply::Conflict`] |
-/// | 401, 403 | `Failed(Denied)` |
+/// | 401, 403, credentials refused | `Failed(Denied)` |
 /// | 408, 429, 5xx, a timeout, a failure to reach the place | `Failed(Unavailable)` |
 /// | any other | `Failed(Other)` |
 #[must_use]
@@ -717,7 +734,9 @@ pub fn reply(answer: Answer) -> Reply {
         Answer::Status(412) => Reply::PreconditionFailed,
         Answer::Status(404) => Reply::NotFound,
         Answer::Status(409) => Reply::Conflict,
-        Answer::Status(401 | 403) => Reply::Failed(LocationErrorKind::Denied),
+        Answer::Status(401 | 403) | Answer::CredentialsRefused => {
+            Reply::Failed(LocationErrorKind::Denied)
+        }
         Answer::Status(408 | 429 | 500..=599) | Answer::Timeout | Answer::Transport => {
             Reply::Failed(LocationErrorKind::Unavailable)
         }
@@ -1232,6 +1251,45 @@ mod tests {
         assert_eq!(
             reply(Answer::Other),
             Reply::Failed(LocationErrorKind::Other)
+        );
+    }
+
+    #[test]
+    fn credentials_that_were_refused_are_denied() {
+        assert_eq!(
+            reply(Answer::CredentialsRefused),
+            Reply::Failed(LocationErrorKind::Denied)
+        );
+        assert!(!retryable(Answer::CredentialsRefused));
+    }
+
+    #[test]
+    fn a_status_may_pass_exactly_when_its_reply_is_unavailable() {
+        // Whatever `reply` says of a status decides it: no list of statuses here.
+        for status in 0..=999 {
+            let answer = Answer::Status(status);
+            assert_eq!(
+                retryable(answer),
+                reply(answer) == Reply::Failed(LocationErrorKind::Unavailable),
+                "{status}"
+            );
+        }
+        // The ones that matter, read from the reply table above and not from a list.
+        assert!(retryable(Answer::Status(503)));
+        assert!(!retryable(Answer::Status(404)));
+        assert!(!retryable(Answer::Status(412)));
+        assert!(!retryable(Answer::Status(409)));
+    }
+
+    #[test]
+    fn a_timeout_and_a_failure_to_reach_the_place_do_not_pass_by_being_made_again() {
+        for answer in [Answer::Timeout, Answer::Transport, Answer::Other] {
+            assert!(!retryable(answer), "{answer:?}");
+        }
+        // Though what they mean is that the place was unavailable.
+        assert_eq!(
+            reply(Answer::Timeout),
+            Reply::Failed(LocationErrorKind::Unavailable)
         );
     }
 }

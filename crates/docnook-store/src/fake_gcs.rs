@@ -53,6 +53,9 @@ struct Inner {
     /// A generation that the metadata of an object says instead of its own, as
     /// an answer that is not what the API says.
     odd_generation: Option<String>,
+    /// Whether a named generation that is not the live one, or a name with no
+    /// live object, is answered 412 and not 404 by a delete and a rewrite.
+    gone_is_412: bool,
     objects: BTreeMap<String, Object>,
     next_generation: u64,
     seen: Vec<Seen>,
@@ -89,6 +92,7 @@ impl FakeGcs {
                 versioning: false,
                 soft_delete_seconds: 0,
                 odd_generation: None,
+                gone_is_412: false,
                 objects: BTreeMap::new(),
                 next_generation: 1_700_000_000_000_001,
                 seen: Vec::new(),
@@ -120,6 +124,13 @@ impl FakeGcs {
             .anonymous()
     }
 
+    /// Makes a delete and a rewrite that name a generation the name does not
+    /// hold (or that find no object) answer 412 and not 404: the other way the
+    /// documentation allows, since it does not say which of the two comes first.
+    pub(crate) fn answer_412_for_a_generation_that_is_gone(&self) {
+        self.shared.lock().gone_is_412 = true;
+    }
+
     /// Makes the metadata of every object say `generation` as its generation.
     pub(crate) fn report_generation(&self, generation: &str) {
         self.shared.lock().odd_generation = Some(generation.to_owned());
@@ -138,6 +149,21 @@ impl FakeGcs {
         let mut inner = self.shared.lock();
         let at = inner.seen.len() + nth;
         inner.plans.push((at, fault));
+    }
+
+    /// Makes `count` requests in a row, from the `nth` from now, go wrong the
+    /// same way: what a request that is made again after each of them sees.
+    pub(crate) fn inject_run(&self, nth: usize, count: usize, fault: Fault) {
+        for offset in 0..count {
+            self.inject(nth + offset, fault);
+        }
+    }
+
+    /// Makes the requests from the `nth` from now go wrong as many times as the
+    /// adapter makes a request in all for one operation, so that the call that
+    /// made the `nth` request stops there.
+    pub(crate) fn stop_at(&self, nth: usize, fault: Fault) {
+        self.inject_run(nth, crate::settled::ROUNDS, fault);
     }
 
     /// Every request received, in order. The `key` of each is its path.
@@ -366,23 +392,33 @@ impl Inner {
         answer
     }
 
+    /// The answer for a name, or a generation of it, that is not there: 404, or
+    /// 412 when the stand-in is told so and a generation was named.
+    fn gone(&self, generation_named: bool) -> Answer {
+        if self.gone_is_412 && generation_named {
+            Answer::error(412, "conditionNotMet")
+        } else {
+            Answer::error(404, "notFound")
+        }
+    }
+
     // objects.delete: https://cloud.google.com/storage/docs/json_api/v1/objects/delete
     // Deletes the live object, or the one of `generation`; a name with no such object is 404.
     // `ifGenerationMatch=N` is a precondition on the live generation: 412 when it is another.
     // The documentation does not say which is checked first when the generation asked for is
-    // not live and a precondition would fail too; this stand-in answers 404 first, which is the
-    // harder case for an adapter that wants to tell a name that holds another generation from
-    // one that holds nothing.
+    // not live and a precondition would fail too; this stand-in answers 404 first (or 412, when
+    // it is told to), which is the harder case for an adapter that wants to tell a name that
+    // holds another generation from one that holds nothing.
     fn delete(&mut self, call: &Call<'_>, name: &str) -> Answer {
         let (asked, want) = match (call.number("generation"), call.number("ifGenerationMatch")) {
             (Ok(asked), Ok(want)) => (asked, want),
             (Err(answer), _) | (_, Err(answer)) => return answer,
         };
         let Some(live) = self.objects.get(name).map(|object| object.generation) else {
-            return Answer::error(404, "notFound");
+            return self.gone(asked.is_some());
         };
         if asked.is_some_and(|generation| generation != live) {
-            return Answer::error(404, "notFound");
+            return self.gone(true);
         }
         if want.is_some_and(|generation| generation != live) {
             return Answer::error(412, "conditionNotMet");
@@ -408,10 +444,10 @@ impl Inner {
             (Err(answer), _, _) | (_, Err(answer), _) | (_, _, Err(answer)) => return answer,
         };
         let Some(source) = self.objects.get(from) else {
-            return Answer::error(404, "notFound");
+            return self.gone(source_generation.is_some());
         };
         if source_generation.is_some_and(|generation| generation != source.generation) {
-            return Answer::error(404, "notFound");
+            return self.gone(true);
         }
         if source_match.is_some_and(|generation| generation != source.generation) {
             return Answer::error(412, "conditionNotMet");
