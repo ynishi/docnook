@@ -1,0 +1,70 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:ab965b580c7e0021d6a68895db36e20d25265fbc50808824e81e263cc45a9d87",
+      "link": "tests",
+      "name": "crates/docnook-core/src/api/tests.rs::a_partial_record_keeps_what_it_could_not_read_through_json",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:5db1ecfc115dbe2df34ecbaa4dc6f361680088b7b685d11cb5926d502904c3d6",
+      "link": "tests",
+      "name": "crates/docnook-core/src/api/tests.rs::every_kind_of_entry_survives_json",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:9525a8fccb2545d72a8dda68a84fae762e3f8abdd464a1fb1b11eff1d062ded6",
+      "link": "tests",
+      "name": "crates/docnook-core/src/api/tests.rs::the_cases_of_a_sum_stay_apart_in_the_json",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1aebd5b630705fa95d870db74c041f0c40cb1c1a8ed0de414eedaeaaaccd9e43",
+      "link": "tests",
+      "name": "crates/docnook-core/src/api/tests.rs::the_parts_of_a_record_rebuild_the_values_they_came_from",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:885044159cbfe3555a15a9a84c7ca0946cd5c6ede975919732eafb6dc5ac7f36",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_record_that_could_not_be_read_whole_says_so_and_passes_the_rest_on",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796179258319,
+  "expires": null,
+  "frame": [
+    {
+      "address": "37fc050849ef00b88c964bdfb7376f080ab5544e",
+      "hash": "sha256:3a3a0592babdb952f13bb712cc77de73d01a8271c12d890eacc09bf79cc413e3",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "9"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2276e-e70e-7193-b8aa-c6ac38852770"
+    }
+  ],
+  "id": "01a234a0-6d85-7682-81cf-bd7b59ca9225",
+  "kind": "decision",
+  "reason": "Read: REQ-7, SPEC-14 and V-76..V-85 against the server and api tests they name; V-12..V-27 re-read against the changed core library tests (Fetched::Bytes now carries the addition).",
+  "revision": "edd0b1124f382ed4bbffe965345603b271bd255f",
+  "seen": "sha256:9534fa33c3ac5c65fe24eef9fae40de0442b3e2d93576a1a0b1db9b83fb4741a",
+  "seen_address": "4e584f96b9f93af433b2fa220a1896c5b242c7e3",
+  "subject": "01a2f3a0-1c84-7a84-8b84-c0de00000084",
+  "v": 1,
+  "verb": "approve"
+}

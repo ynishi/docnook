@@ -86,7 +86,13 @@ pub(super) async fn inspect<L: Location, D: Digester>(
 /// module doc.
 fn fetched(finding: ReadFinding<Bytes, Version>, content: &Content) -> Fetched {
     match finding {
-        ReadFinding::Healthy(bytes) => Fetched::Bytes(bytes),
+        // Healthy is made only for a record that says stored, so the add is there;
+        // `Expectation::of` is where that is decided, and a content that is not
+        // stored would be the `NotStored` row, whatever was read.
+        ReadFinding::Healthy(bytes) => match Expectation::of(content) {
+            Expectation::Stored(added) => Fetched::Bytes { bytes, added },
+            Expectation::NotExpected(was) => Fetched::NotStored(was),
+        },
         ReadFinding::Absent(Absence::Missing(addition)) => Fetched::Missing(addition),
         ReadFinding::Corrupt(corruption) => match corruption.expectation() {
             Expectation::Stored(addition) => Fetched::Corrupt(addition),
@@ -151,8 +157,17 @@ impl Added {
 /// What [`Library::get`] found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fetched {
-    /// The document is stored, and these bytes hash to its id.
-    Bytes(Bytes),
+    /// The document is stored, and these bytes hash to its id. `added` is the add
+    /// the record states for them (the first add that is in force), which is
+    /// where a caller reads their media type and file name without reading the
+    /// record again.
+    Bytes {
+        /// The bytes, which hash to the id of the document.
+        bytes: Bytes,
+        /// What the record says about them: their size, media type and file name,
+        /// and when and by whom it was recorded.
+        added: Recorded<Addition>,
+    },
     /// The record does not say the document is stored: no add was seen, or the
     /// bytes were removed. The content says which.
     NotStored(Content),
@@ -464,8 +479,8 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
     }
 
     /// The bytes of a document, only when the record says it is stored and the
-    /// bytes in the location hash to its id; otherwise [`Fetched`] says why
-    /// not.
+    /// bytes in the location hash to its id, together with the add the record
+    /// states for them ([`Fetched::Bytes`]); otherwise [`Fetched`] says why not.
     ///
     /// # Errors
     ///
@@ -695,7 +710,10 @@ mod tests {
         assert_eq!(
             answers,
             vec![
-                Fetched::Bytes(Bytes::from_static(b"bytes")),
+                Fetched::Bytes {
+                    bytes: Bytes::from_static(b"bytes"),
+                    added: addition.clone(),
+                },
                 Fetched::Corrupt(addition.clone()),
                 Fetched::Missing(addition.clone()),
             ]

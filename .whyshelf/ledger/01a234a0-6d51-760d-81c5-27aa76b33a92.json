@@ -1,0 +1,105 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:195ef7011489b75c6fb5ad130c785f36aefc7e3bb4af472a8e3b3fc71c2e0ab5",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_request_that_is_not_authenticated_is_401_whichever_way",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0e91b2d467bdada541dd0dda7002c3901dd376900e9c049a24404b2d92189ea7",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::a_digest_that_is_not_a_digest_is_refused_without_printing_it",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:dccab64900761cdca2d7d92556d87f7693f13074c9a517b9c568019269f93d88",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::a_header_that_is_not_a_known_token_is_refused_in_one_of_three_ways",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:9ac46aeb0f93e5bfe64c8ea0a99e499b5a50022e697125d5c9f06cbdb76bf945",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::a_space_an_actor_or_a_delete_that_is_not_valid_is_refused_with_the_entry_named",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:47c6ba6d6edc733dd18e85ed8b24c1da518bee013d4f34691a8decde3be85c76",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::a_table_that_is_not_the_shape_is_refused_with_a_line_and_no_text",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:ae20254550c2f86342e48df6d930f2df6a651c4a8ed9969f344daad6f7b66549",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::a_table_with_no_token_knows_no_one",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:168fad321716b75f34d44eca81c3e99b2374d4b5e961bfd360b07b82107996bb",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::the_digest_of_a_token_is_its_sha256_in_the_form_the_table_keeps",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:fa19337884cf88e45a6e59ea006a2e798f2c5b2b8fec79eb24d47e733f2b76f4",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::the_same_digest_twice_is_refused_and_the_message_says_which_entries_and_not_the_digest",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:7a88f65af68ad107aa5bdb5e98e360537d63264327251c3f829946d1590c6f6a",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::the_scheme_is_not_case_sensitive_and_spaces_before_the_token_are_allowed",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:b2f442eeb2d11afa719b2f8d8d444dbcedd53bb03bf81de785af4b235b5b98ad",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/tokens.rs::the_spaces_of_a_table_are_each_named_once",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796179258319,
+  "expires": null,
+  "frame": [
+    {
+      "address": "abe8bf8703994924ceae1c72496e45163f1065c8",
+      "hash": "sha256:e1d4e53264b6c8a9bb44a84efaf1e069772338f4825aac19f2d7398912352060",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "14"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d14-7c14-9d14-5a8b2c4e7f14"
+    }
+  ],
+  "id": "01a234a0-6d51-760d-81c5-27aa76b33a92",
+  "kind": "decision",
+  "reason": "Read: REQ-7, SPEC-14 and V-76..V-85 against the server and api tests they name; V-12..V-27 re-read against the changed core library tests (Fetched::Bytes now carries the addition).",
+  "revision": "edd0b1124f382ed4bbffe965345603b271bd255f",
+  "seen": "sha256:015059ce0f9006c9000dfd077eecd92afc79c8b303ae24af6936e56a4b212dc0",
+  "seen_address": "fe9e544ad995abe72d85079cbc78cdd87dc401bc",
+  "subject": "01a2f3a0-1c78-7a78-8b78-c0de00000078",
+  "v": 1,
+  "verb": "approve"
+}

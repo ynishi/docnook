@@ -1,0 +1,43 @@
+[package]
+name = "docnook-server"
+description = "The service that hosts docnook for others: the HTTP surface over the use cases of docnook-core, one space and one actor and one permission for each token"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+readme.workspace = true
+# Deployed, not installed from a registry, so not published. The service that is hosted for
+# others is a package of its own (CONTRIBUTING.md), and it keeps the HTTP stack out of the
+# crates a library user depends on.
+publish = false
+
+[[bin]]
+name = "docnook-server"
+path = "src/main.rs"
+# The binary has the library's name; its use is read in the crate doc.
+doc = false
+
+[dependencies]
+docnook-core = { workspace = true, features = ["api"] }
+docnook-store = { path = "../docnook-store" }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "matched-path"] }
+bytes.workspace = true
+form_urlencoded = "1.2.2"
+hex = "0.4.3"
+http-body = "1.0.1"
+http-body-util = "0.1.5"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle = "2.6.1"
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "fs", "io-util", "io-std"] }
+toml = "0.8.23"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "env-filter", "std"] }
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }

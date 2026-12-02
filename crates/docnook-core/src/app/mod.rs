@@ -106,7 +106,9 @@
 //!   only after it has read the entries back and folded them into the record it
 //!   returns.
 //! - **Get returns bytes only when it can vouch for them.** [`Fetched::Bytes`]
-//!   is returned only when the content is stored and the bytes are intact. In
+//!   is returned only when the content is stored and the bytes are intact, and
+//!   it carries the add that content states, so that a caller needs no second
+//!   read of the record for the media type of the bytes. In
 //!   every other case the [`Fetched`] says why: not stored, missing or corrupt.
 //! - **Link and unlink write only on a stored document.** Any other content
 //!   is a [`LinkError::NotStored`].
@@ -143,7 +145,7 @@
 //!
 //! | finding | get |
 //! |---|---|
-//! | `Healthy(bytes)` | [`Fetched::Bytes`] |
+//! | `Healthy(bytes)` | [`Fetched::Bytes`], with the add the record states (`added`) |
 //! | `Absent(Missing(add))` | [`Fetched::Missing`] |
 //! | `Corrupt(c)` where the record said stored (`c.was`) | [`Fetched::Corrupt`] |
 //! | `Corrupt(c)` where it did not, `Unexpected(..)`, `Absent(NotStored(_))` | [`Fetched::NotStored`] with the content |

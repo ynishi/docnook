@@ -20,8 +20,8 @@ bytes.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 hex = "0.4.3"
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = { version = "1.0.145", features = ["raw_value"] }
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 # `sync` for the lock of the single-writer place, `time` for the bound on
 # waiting for it; neither needs a runtime started by this crate.
 tokio = { workspace = true, features = ["sync", "time"] }

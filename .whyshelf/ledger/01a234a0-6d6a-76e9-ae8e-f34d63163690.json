@@ -1,0 +1,140 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:cd95f19de0386b04c00cf48b2a99967384f1b8912fe22c4316e55fe0edb02fab",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::a_number_of_seconds_or_bytes_that_is_not_one_is_refused_by_name",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1d30d9839e3c98656875546a0967c6126ffe157da4794bb23dfe394a5127ae01",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::a_prefix_that_is_not_a_prefix_is_refused",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:c08dd04f2778f14a1027ebbef1ef7f263940e335f38209b32416701f0094bd99",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::a_store_and_a_table_are_needed_and_the_store_is_one_of_four",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1a300a925dff2c91b2c4dce48340f46a810e557820ee783d01128a586deb42df",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::an_error_names_the_variable_and_never_the_value",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:b6bb9ad3216a60ed6c323126dce8c1adc342026ed040c8b90743c6d58f0430cf",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::b2_has_one_writer_only_when_the_operator_says_so",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:5595776140779486a4343ce831dd916acf71abf9f41ed3e8a6475573649fac55",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::b2_needs_its_key_and_the_secret_is_not_in_the_debug_text",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:23a7e6fd67225b5b212d594453e193913738c6c9494476ce5ca22e9c22530317",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::gcs_needs_a_bucket_and_no_region",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:d56c44aec1904ab38c3f2d767d8a3fbd0e0df0856741e0162f2e02e03a77b396",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::memory_needs_only_the_table_and_has_the_defaults",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:8d4290f4f19f28d66630b51d1dbce0faa4602262b2b26234c350d75c56b0eb4f",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::s3_needs_a_bucket_and_a_region_and_normalises_the_prefix",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:d2fbb81347836bcb6e34b5aff8877c1daee37491c9329d5e803b5572e60af31d",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::the_bind_is_an_address_and_a_port",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:e3b40a4a0bc1574bfaf172ec4358693f602467750fe04cffcf38a03bf8bbfa87",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::the_memory_budget_is_at_least_twice_the_body_limit",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3132666a9d17d068dc40a9c21fcb01802d6e42109f23561987ca3243667e02fe",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::the_names_of_the_variables_and_of_the_stores_are_defined_once_and_the_messages_use_them",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0d206435042d5d969510290453673a7a9a8391dff296c11676fad572533d71c5",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::the_request_timeout_follows_the_operation_timeout_unless_it_is_set",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:87a6e5b2eb768d41724875e207d988c6106da4196708436b7be3011cef355095",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::the_request_timeout_of_a_b2_store_also_has_the_wait_for_a_lock",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:55c78dc7c098fc7731ff1f83e7f32742c3d4c8d63377ef37951ed6818d185718",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/config.rs::the_send_timeout_is_set_in_whole_seconds_above_zero",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796179258319,
+  "expires": null,
+  "frame": [
+    {
+      "address": "abe8bf8703994924ceae1c72496e45163f1065c8",
+      "hash": "sha256:e1d4e53264b6c8a9bb44a84efaf1e069772338f4825aac19f2d7398912352060",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "14"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d14-7c14-9d14-5a8b2c4e7f14"
+    }
+  ],
+  "id": "01a234a0-6d6a-76e9-ae8e-f34d63163690",
+  "kind": "decision",
+  "reason": "Read: REQ-7, SPEC-14 and V-76..V-85 against the server and api tests they name; V-12..V-27 re-read against the changed core library tests (Fetched::Bytes now carries the addition).",
+  "revision": "edd0b1124f382ed4bbffe965345603b271bd255f",
+  "seen": "sha256:f572dfdab4e7952467a8831e40424f4ec568d3a4d2f24e18a1fc8bbbf6702f21",
+  "seen_address": "b5b32658ba009578a2fb9528b3565d5509d4241e",
+  "subject": "01a2f3a0-1c81-7a81-8b81-c0de00000081",
+  "v": 1,
+  "verb": "approve"
+}
