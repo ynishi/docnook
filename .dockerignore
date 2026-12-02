@@ -1,0 +1,8 @@
+# The one list of what the build reads; the Dockerfile copies the whole context.
+# It is an allow-list so that files git ignores locally (build output, an env
+# file, a token table) never reach a remote builder.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
