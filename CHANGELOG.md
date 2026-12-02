@@ -10,6 +10,8 @@ and this project adheres to
 
 ### Added
 
+- A `Dockerfile` and a `.dockerignore` that build an image with `docnook-server`
+  only, and `just image` to build it.
 - `docnook::model`: the glossary and the rules of the model, moved out of the
   crate documentation's front page into a module of their own.
 - `shelf/`: requirements, and the links from each to the rule of the model that
