@@ -1,0 +1,119 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:1f9dc17d017fd7fa6be5485846eb38dc6901bfde634579ec737fd9ce9d935f3d",
+      "link": "tests",
+      "name": "crates/docnook/src/cli.rs::tests::help_lists_the_exit_codes",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:353bb412a70c21e96e6dad0eed31705d9d54320b1d5607968b011538fb9475c9",
+      "link": "tests",
+      "name": "crates/docnook/src/cli.rs::tests::which_arguments_ask_for_json",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:511e0e3e5d0880e05a28baa3d927d8a78235234d8e4c63f5c107bb1414018cc8",
+      "link": "tests",
+      "name": "crates/docnook/src/client/reply.rs::tests::every_answer_of_the_servers_table",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:ba6bfc29ef96724d7a41ca61293a135acc8f319f6025a84dd70b0449f81ff8f2",
+      "link": "tests",
+      "name": "crates/docnook/src/client/reply.rs::tests::every_code_has_an_answer",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:8d11cf699e447c0d534f15bd537930affd8eb886d9a63aab95b60ca3a35605a8",
+      "link": "tests",
+      "name": "crates/docnook/src/exit.rs::tests::all_lists_every_exit_once",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:e74c545e6de6d33e8f0227f55d2a1082dd45e70cd8af0e739e8cb8e8f7b7024b",
+      "link": "tests",
+      "name": "crates/docnook/src/exit.rs::tests::every_exit_code_is_used_and_numbered_as_its_place",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:f510839cd56c30968660f9ac201cd351d1736a29a5a229be4db4042dcdcee2b0",
+      "link": "tests",
+      "name": "crates/docnook/src/exit.rs::tests::every_outcome_has_its_exit_code",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:aa30ed2f1749f52ff58ce918910ad203bac26407e54f9f819635afc17d7cdee5",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/failure.rs::tests::every_failure_is_an_error_result",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3fa2367a6e01a5882dc26f6b08b07e253b2271fce312fecc04c7a4a3b06ee4ad",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::arguments_the_parser_refuses_are_json_when_asked",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0aac5a49d9bbd0350f47fb2067aa4f6b1ec7361d19c919195aa89a03ea9ef2a0",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::errors_are_json_on_standard_error_when_asked",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:9bad96ed197f21f36605347c68380dd1a5ea01a623a3860ea67dda4da7c85a20",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::the_endings_a_real_server_does_not_give_here",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:dfb1ca3afa0bd4a08c5c00a30acc09653e56ab4f658e59fb13872918b48c1931",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::the_exit_code_of_each_kind_of_ending",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796188547904,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a2352e-2ed9-7004-8d1c-1112c05c4f24",
+  "kind": "decision",
+  "reason": "Read: REQ-8, SPEC-15 and V-86..V-92 against the client, command and MCP tests they name and the crate doc of docnook.",
+  "revision": "cb7e996a11e6660ab43dc037ae2f1b935a8048cd",
+  "seen": "sha256:3df3b42b448020980c9d6775d01b6f70fd1f37af8ea532aeac697d4754b326cf",
+  "seen_address": "1eae1adefe2b0fbc66b2f34216d24f50a1269557",
+  "subject": "01a2f3a0-1c90-7a90-8b90-c0de00000090",
+  "v": 1,
+  "verb": "approve"
+}

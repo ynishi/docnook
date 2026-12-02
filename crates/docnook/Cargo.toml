@@ -12,13 +12,37 @@ readme.workspace = true
 
 # One package is the library users depend on and the command they install
 # (`cargo install docnook`). What only the command needs (the argument
-# parser, output formatting) is an optional dependency behind `cli`, so a
-# library user who writes `default-features = false` does not build it. Cargo
-# has no per-target dependencies (rust-lang/cargo#1982), so the feature is the
-# boundary.
+# parser, the MCP server, the local file access) is an optional dependency
+# behind `cli`, so a library user who writes `default-features = false` does not
+# build it. Cargo has no per-target dependencies (rust-lang/cargo#1982), so the
+# feature is the boundary.
+#
+# `client` is the client of the HTTP surface of `docnook-server` (the module
+# `docnook::client`): a library user who only talks to a server writes
+# `default-features = false, features = ["client"]`. `cli` turns it on.
 [features]
 default = ["cli"]
-cli = []
+client = [
+    "docnook-core/api",
+    "dep:reqwest",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+    "dep:tokio",
+]
+cli = [
+    "client",
+    "dep:cap-fs-ext",
+    "dep:cap-std",
+    "dep:clap",
+    "dep:rmcp",
+    "dep:rustix",
+    "dep:schemars",
+    "tokio/io-std",
+    "tokio/io-util",
+    "tokio/macros",
+    "tokio/rt-multi-thread",
+]
 
 [[bin]]
 name = "docnook"
@@ -30,3 +54,38 @@ doc = false
 
 [dependencies]
 docnook-core.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+# `rt` for the blocking pool the hashing runs on, `fs` for reading the files an add sends,
+# `time` for the wait for the next bytes of an answer.
+tokio = { workspace = true, features = ["rt", "fs", "time"], optional = true }
+# The client of the HTTP surface. Redirects are not followed, and the timeouts are set
+# on the builder (see `docnook::client`).
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls"], optional = true }
+# The argument parser. `env` for the variables a flag may also be given by.
+clap = { version = "4.6.10", features = ["derive", "env"], optional = true }
+# The MCP server over standard input and output. Without `chrono`, which the default
+# features turn on.
+rmcp = { version = "3.12.0", default-features = false, features = ["base64", "macros", "server", "transport-io"], optional = true }
+schemars = { version = "1.2.3", optional = true }
+# The files the MCP server reads and writes are opened relative to a directory that was
+# opened first, so that a name cannot lead out of it.
+cap-std = { version = "4.0.3", optional = true }
+# `DirExt::open_dir_nofollow` and the option that stops an open at a symlink in its last
+# element, which `cap-std` itself does not have.
+cap-fs-ext = { version = "4.0.3", optional = true }
+
+# What an opened file is (its type, its number of links, which inode) is asked of the file
+# that was opened, not of its name. A system that is not Unix has no such answer here, and
+# the tools that read or write a file refuse there.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.4", default-features = false, features = ["fs", "std"], optional = true }
+
+[dev-dependencies]
+# The server the tests of the client run against, in this process. It is not published,
+# so it is named by its path alone.
+docnook-server = { path = "../docnook-server" }
+rmcp ={ version = "3.12.0", default-features = false, features = ["base64", "client", "macros", "server", "transport-child-process", "transport-io"] }
+tempfile = "3.27.0"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "time", "sync", "process", "io-util"] }

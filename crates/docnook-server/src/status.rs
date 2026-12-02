@@ -48,6 +48,13 @@
 //! tells a document that was removed (410, and `content.kind` is `removed`) from one
 //! that was never added or whose bytes were set aside (404).
 //!
+//! The names in the `code` column are the names of
+//! [`ErrorCodeDto`], which a client reads with the same
+//! type, and this module has no list of codes of its own: the status, the sentence and
+//! whether to try again are `match`es over that type, with every code listed. Which code
+//! has which status is this module's alone: a client keeps no copy of it, and tells an
+//! answer by its code.
+//!
 //! The 413 and the 503 `busy` are the answer to [`BudgetRefused`] for the one thing
 //! the handler decides itself, the add's body. What the budget refuses a use case is
 //! a [`LocationError`] already (see [`crate::places`]) and is told by its kind here.
@@ -69,7 +76,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use docnook_core::api::{FetchedDto, from_domain};
+use docnook_core::api::{ErrorCodeDto, FetchedDto, from_domain};
 use docnook_core::app::{
     AddError, Added, BytesWrite, Fetched, GetError, LinkError, LocationError, LocationErrorKind,
     RemoveError, Removed, Report, VerifyError,
@@ -187,124 +194,97 @@ fn json<T: Serialize>(status: StatusCode, body: &T) -> Response {
     }
 }
 
-/// The codes of an error answer: the one definition of each code's name, status,
-/// sentence and whether the client may try again. The table in the module doc says
-/// the same in prose; this is what the answers are made from.
-#[derive(Clone, Copy, Debug)]
-enum Code {
-    Invalid,
-    Unauthorized,
-    Forbidden,
-    TooLarge,
-    SizeMismatch,
-    DigestMismatch,
-    DerivedFromItself,
-    Corrupt,
-    NotStored,
-    ReadBackMismatch,
-    StoreDenied,
-    Unavailable,
-    Busy,
-    Timeout,
-    Internal,
-    NotFound,
-    MethodNotAllowed,
+/// The HTTP status of an error code. The codes are `ErrorCodeDto`'s, which a client reads
+/// with the same type; this is the one place that says which status each has, and every
+/// code is listed, so a code that is added stops this from compiling until it has one. The
+/// table in the module doc says the same in prose.
+fn status_of(code: ErrorCodeDto) -> StatusCode {
+    match code {
+        ErrorCodeDto::Invalid => StatusCode::BAD_REQUEST,
+        ErrorCodeDto::Unauthorized => StatusCode::UNAUTHORIZED,
+        ErrorCodeDto::Forbidden => StatusCode::FORBIDDEN,
+        ErrorCodeDto::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        ErrorCodeDto::SizeMismatch
+        | ErrorCodeDto::DigestMismatch
+        | ErrorCodeDto::DerivedFromItself => StatusCode::UNPROCESSABLE_ENTITY,
+        ErrorCodeDto::Corrupt | ErrorCodeDto::NotStored => StatusCode::CONFLICT,
+        ErrorCodeDto::ReadBackMismatch | ErrorCodeDto::StoreDenied => StatusCode::BAD_GATEWAY,
+        ErrorCodeDto::Unavailable | ErrorCodeDto::Busy | ErrorCodeDto::Timeout => {
+            StatusCode::SERVICE_UNAVAILABLE
+        }
+        ErrorCodeDto::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+        ErrorCodeDto::NotFound => StatusCode::NOT_FOUND,
+        ErrorCodeDto::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+    }
 }
 
-impl Code {
-    /// The name of the code, as a client reads it in `code`.
-    fn code(self) -> &'static str {
-        match self {
-            Self::Invalid => "invalid",
-            Self::Unauthorized => "unauthorized",
-            Self::Forbidden => "forbidden",
-            Self::TooLarge => "too_large",
-            Self::SizeMismatch => "size_mismatch",
-            Self::DigestMismatch => "digest_mismatch",
-            Self::DerivedFromItself => "derived_from_itself",
-            Self::Corrupt => "corrupt",
-            Self::NotStored => "not_stored",
-            Self::ReadBackMismatch => "read_back_mismatch",
-            Self::StoreDenied => "store_denied",
-            Self::Unavailable => "unavailable",
-            Self::Busy => "busy",
-            Self::Timeout => "timeout",
-            Self::Internal => "internal",
-            Self::NotFound => "not_found",
-            Self::MethodNotAllowed => "method_not_allowed",
+/// The sentence for a person, which names no place and no credential. Some codes are told
+/// with a sentence of their own ([`failure_saying`]); this is the one they have when they
+/// are not.
+fn message_of(code: ErrorCodeDto) -> &'static str {
+    match code {
+        ErrorCodeDto::Invalid => "the request is not valid",
+        ErrorCodeDto::Unauthorized => "the request is not authenticated",
+        ErrorCodeDto::Forbidden => Forbidden::MESSAGE,
+        ErrorCodeDto::TooLarge => "the document is larger than this server takes",
+        ErrorCodeDto::SizeMismatch => "the body is longer than the size given",
+        ErrorCodeDto::DigestMismatch => "the bytes do not hash to the id given",
+        ErrorCodeDto::DerivedFromItself => "a document cannot be derived from itself",
+        ErrorCodeDto::Corrupt => {
+            "the bytes stored under the id do not hash to it; a verify that sets aside moves them out of the way"
         }
-    }
-
-    fn status(self) -> StatusCode {
-        match self {
-            Self::Invalid => StatusCode::BAD_REQUEST,
-            Self::Unauthorized => StatusCode::UNAUTHORIZED,
-            Self::Forbidden => StatusCode::FORBIDDEN,
-            Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
-            Self::SizeMismatch | Self::DigestMismatch | Self::DerivedFromItself => {
-                StatusCode::UNPROCESSABLE_ENTITY
-            }
-            Self::Corrupt | Self::NotStored => StatusCode::CONFLICT,
-            Self::ReadBackMismatch | Self::StoreDenied => StatusCode::BAD_GATEWAY,
-            Self::Unavailable | Self::Busy | Self::Timeout => StatusCode::SERVICE_UNAVAILABLE,
-            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
-            Self::NotFound => StatusCode::NOT_FOUND,
-            Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+        ErrorCodeDto::NotStored => "the document is not stored; add its bytes first",
+        ErrorCodeDto::ReadBackMismatch => {
+            "the bytes read back from the storage are not intact; try the add again"
         }
+        ErrorCodeDto::StoreDenied => "the storage refused the call",
+        ErrorCodeDto::Unavailable => "the storage is unavailable; try again",
+        ErrorCodeDto::Busy => "the server is holding as much as it may; try again",
+        ErrorCodeDto::Timeout => "the request took too long; the storage may be slow",
+        ErrorCodeDto::Internal => "the server failed",
+        ErrorCodeDto::NotFound => "there is no such path",
+        ErrorCodeDto::MethodNotAllowed => "the path does not take this method",
     }
+}
 
-    /// The sentence for a person, which names no place and no credential. Some codes
-    /// are told with a sentence of their own ([`failure_saying`]); this is the one
-    /// they have when they are not.
-    fn message(self) -> &'static str {
-        match self {
-            Self::Invalid => "the request is not valid",
-            Self::Unauthorized => "the request is not authenticated",
-            Self::Forbidden => Forbidden::MESSAGE,
-            Self::TooLarge => "the document is larger than this server takes",
-            Self::SizeMismatch => "the body is longer than the size given",
-            Self::DigestMismatch => "the bytes do not hash to the id given",
-            Self::DerivedFromItself => "a document cannot be derived from itself",
-            Self::Corrupt => {
-                "the bytes stored under the id do not hash to it; a verify that sets aside moves them out of the way"
-            }
-            Self::NotStored => "the document is not stored; add its bytes first",
-            Self::ReadBackMismatch => {
-                "the bytes read back from the storage are not intact; try the add again"
-            }
-            Self::StoreDenied => "the storage refused the call",
-            Self::Unavailable => "the storage is unavailable; try again",
-            Self::Busy => "the server is holding as much as it may; try again",
-            Self::Timeout => "the request took too long; the storage may be slow",
-            Self::Internal => "the server failed",
-            Self::NotFound => "there is no such path",
-            Self::MethodNotAllowed => "the path does not take this method",
-        }
-    }
-
-    /// Whether the same request may succeed later.
-    fn retry_later(self) -> bool {
-        matches!(self, Self::Unavailable | Self::Busy | Self::Timeout)
+/// Whether the same request may succeed later.
+fn retry_later(code: ErrorCodeDto) -> bool {
+    match code {
+        ErrorCodeDto::Unavailable | ErrorCodeDto::Busy | ErrorCodeDto::Timeout => true,
+        ErrorCodeDto::Invalid
+        | ErrorCodeDto::Unauthorized
+        | ErrorCodeDto::Forbidden
+        | ErrorCodeDto::TooLarge
+        | ErrorCodeDto::SizeMismatch
+        | ErrorCodeDto::DigestMismatch
+        | ErrorCodeDto::DerivedFromItself
+        | ErrorCodeDto::Corrupt
+        | ErrorCodeDto::NotStored
+        | ErrorCodeDto::ReadBackMismatch
+        | ErrorCodeDto::StoreDenied
+        | ErrorCodeDto::Internal
+        | ErrorCodeDto::NotFound
+        | ErrorCodeDto::MethodNotAllowed => false,
     }
 }
 
 /// An error answer with the sentence of its code.
-fn failure(code: Code) -> Response {
-    failure_saying(code, code.message())
+fn failure(code: ErrorCodeDto) -> Response {
+    failure_saying(code, message_of(code))
 }
 
 /// An error answer with a sentence of its own, for the codes whose sentence says which
 /// value was wrong (and never what the value was).
-fn failure_saying(code: Code, message: &str) -> Response {
-    let mut response = json(code.status(), &from_domain::error(code.code(), message));
+fn failure_saying(code: ErrorCodeDto, message: &str) -> Response {
+    let mut response = json(status_of(code), &from_domain::error(code, message));
     let headers = response.headers_mut();
-    if code.retry_later() {
+    if retry_later(code) {
         headers.insert(
             header::RETRY_AFTER,
             HeaderValue::from_static(RETRY_AFTER_SECS),
         );
     }
-    if matches!(code, Code::Unauthorized) {
+    if matches!(code, ErrorCodeDto::Unauthorized) {
         headers.insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
     }
     response
@@ -312,16 +292,16 @@ fn failure_saying(code: Code, message: &str) -> Response {
 
 fn internal(error: &(dyn Error + 'static)) -> Response {
     tracing::error!(error = %chain(error), "the server failed");
-    failure(Code::Internal)
+    failure(ErrorCodeDto::Internal)
 }
 
 /// What a failure of a place is, by its kind.
 fn location(error: &LocationError) -> Response {
     tracing::warn!(kind = %error.kind(), source = %chain(error), "a place failed");
     failure(match error.kind() {
-        LocationErrorKind::Unavailable => Code::Unavailable,
-        LocationErrorKind::Denied => Code::StoreDenied,
-        LocationErrorKind::Other => Code::Internal,
+        LocationErrorKind::Unavailable => ErrorCodeDto::Unavailable,
+        LocationErrorKind::Denied => ErrorCodeDto::StoreDenied,
+        LocationErrorKind::Other => ErrorCodeDto::Internal,
     })
 }
 
@@ -342,14 +322,16 @@ fn added(result: Result<Added, AddError>) -> Response {
         }
         Err(error) => match &error {
             AddError::DigestMismatch { .. } => {
-                failure_saying(Code::DigestMismatch, &error.to_string())
+                failure_saying(ErrorCodeDto::DigestMismatch, &error.to_string())
             }
-            AddError::SizeMismatch { .. } => failure_saying(Code::SizeMismatch, &error.to_string()),
+            AddError::SizeMismatch { .. } => {
+                failure_saying(ErrorCodeDto::SizeMismatch, &error.to_string())
+            }
             AddError::Entry(EntryError::DerivedFromSelf) => {
-                failure_saying(Code::DerivedFromItself, &error.to_string())
+                failure_saying(ErrorCodeDto::DerivedFromItself, &error.to_string())
             }
-            AddError::CorruptInLocation { .. } => failure(Code::Corrupt),
-            AddError::ReadBackMismatch { .. } => failure(Code::ReadBackMismatch),
+            AddError::CorruptInLocation { .. } => failure(ErrorCodeDto::Corrupt),
+            AddError::ReadBackMismatch { .. } => failure(ErrorCodeDto::ReadBackMismatch),
             AddError::Time(inner) => internal(inner),
             AddError::Digest(inner) => internal(inner),
             AddError::Location(inner) => location(inner),
@@ -419,7 +401,7 @@ fn linked(result: Result<Record, LinkError>) -> Response {
     match result {
         Ok(record) => json(StatusCode::OK, &from_domain::record(&record)),
         Err(error) => match &error {
-            LinkError::NotStored { .. } => failure(Code::NotStored),
+            LinkError::NotStored { .. } => failure(ErrorCodeDto::NotStored),
             LinkError::Entry(inner) => internal(inner),
             LinkError::Time(inner) => internal(inner),
             LinkError::Location(inner) => location(inner),
@@ -431,7 +413,7 @@ fn removed(result: Result<Removed, RemoveError>) -> Response {
     match result {
         Ok(done) => json(StatusCode::OK, &from_domain::removed(&done)),
         Err(error) => match &error {
-            RemoveError::Corrupt { .. } => failure(Code::Corrupt),
+            RemoveError::Corrupt { .. } => failure(ErrorCodeDto::Corrupt),
             RemoveError::Entry(inner) => internal(inner),
             RemoveError::Time(inner) => internal(inner),
             RemoveError::Digest(inner) => internal(inner),
@@ -457,15 +439,17 @@ pub fn respond(outcome: Outcome) -> Reply {
             );
             response
         }
-        Outcome::NotFound => failure(Code::NotFound),
-        Outcome::MethodNotAllowed => failure(Code::MethodNotAllowed),
-        Outcome::Invalid(Invalid(message)) => failure_saying(Code::Invalid, &message),
-        Outcome::Refused(_) => failure(Code::Unauthorized),
-        Outcome::Forbidden(Forbidden) => failure(Code::Forbidden),
-        Outcome::TooLarge | Outcome::Memory(BudgetRefused::TooLarge) => failure(Code::TooLarge),
-        Outcome::BodyLongerThanSize => failure(Code::SizeMismatch),
-        Outcome::Memory(BudgetRefused::Busy) => failure(Code::Busy),
-        Outcome::Timeout => failure(Code::Timeout),
+        Outcome::NotFound => failure(ErrorCodeDto::NotFound),
+        Outcome::MethodNotAllowed => failure(ErrorCodeDto::MethodNotAllowed),
+        Outcome::Invalid(Invalid(message)) => failure_saying(ErrorCodeDto::Invalid, &message),
+        Outcome::Refused(_) => failure(ErrorCodeDto::Unauthorized),
+        Outcome::Forbidden(Forbidden) => failure(ErrorCodeDto::Forbidden),
+        Outcome::TooLarge | Outcome::Memory(BudgetRefused::TooLarge) => {
+            failure(ErrorCodeDto::TooLarge)
+        }
+        Outcome::BodyLongerThanSize => failure(ErrorCodeDto::SizeMismatch),
+        Outcome::Memory(BudgetRefused::Busy) => failure(ErrorCodeDto::Busy),
+        Outcome::Timeout => failure(ErrorCodeDto::Timeout),
         Outcome::Added(result) => added(result),
         Outcome::Got {
             id,
@@ -502,5 +486,55 @@ pub async fn deadline(State(limit): State<Duration>, request: Request, next: Nex
     match tokio::time::timeout(limit, next.run(request)).await {
         Ok(response) => response,
         Err(_elapsed) => respond(Outcome::Timeout).into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The table of the module doc, one row for each code: its status, whether the answer
+    /// says to try again, and the name it is written under. The codes are listed by
+    /// `ErrorCodeDto::ALL`, so a code with no row stops this test.
+    #[test]
+    fn every_code_has_its_status_and_its_retry_header() {
+        let table: &[(ErrorCodeDto, u16, bool)] = &[
+            (ErrorCodeDto::Invalid, 400, false),
+            (ErrorCodeDto::Unauthorized, 401, false),
+            (ErrorCodeDto::Forbidden, 403, false),
+            (ErrorCodeDto::TooLarge, 413, false),
+            (ErrorCodeDto::SizeMismatch, 422, false),
+            (ErrorCodeDto::DigestMismatch, 422, false),
+            (ErrorCodeDto::DerivedFromItself, 422, false),
+            (ErrorCodeDto::Corrupt, 409, false),
+            (ErrorCodeDto::NotStored, 409, false),
+            (ErrorCodeDto::ReadBackMismatch, 502, false),
+            (ErrorCodeDto::StoreDenied, 502, false),
+            (ErrorCodeDto::Unavailable, 503, true),
+            (ErrorCodeDto::Busy, 503, true),
+            (ErrorCodeDto::Timeout, 503, true),
+            (ErrorCodeDto::Internal, 500, false),
+            (ErrorCodeDto::NotFound, 404, false),
+            (ErrorCodeDto::MethodNotAllowed, 405, false),
+        ];
+        assert_eq!(table.len(), ErrorCodeDto::ALL.len());
+        for code in ErrorCodeDto::ALL {
+            let (_, status, retry) = table
+                .iter()
+                .find(|(listed, _, _)| *listed == code)
+                .unwrap_or_else(|| panic!("{code} has no row"));
+            let response = failure(code);
+            assert_eq!(response.status().as_u16(), *status, "{code}");
+            assert_eq!(
+                response.headers().contains_key(header::RETRY_AFTER),
+                *retry,
+                "{code}"
+            );
+            assert_eq!(
+                response.headers().contains_key(header::WWW_AUTHENTICATE),
+                code == ErrorCodeDto::Unauthorized,
+                "{code}"
+            );
+        }
     }
 }

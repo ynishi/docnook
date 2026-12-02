@@ -74,6 +74,10 @@
 //!   [`Content`](crate::domain::Content) to classify bytes.
 //! - Which documents a verify reads and which it only sizes:
 //!   [`Level::check`](crate::domain::Level::check).
+//! - Whether a verify found something that needs a person's attention:
+//!   [`Report::verdict`], whose value is a [`Verdict`]. It is part of the shape of a
+//!   report (`docnook_core::api::ReportDto`), so a command's exit code and a tool's
+//!   answer read it and do not look at the lines to decide again.
 //! - The time of the next entry:
 //!   [`Record::next_at`](crate::domain::Record::next_at).
 //! - The state of a document: the [`Content`](crate::domain::Content) that
@@ -248,5 +252,5 @@ pub use port::{
     SetAsideOutcome, Stored, Version,
 };
 pub use verify::{
-    Attempt, Counts, Line, Report, SetAside, SetAsideError, VerifyError, VerifyItemError,
+    Attempt, Counts, Line, Report, SetAside, SetAsideError, Verdict, VerifyError, VerifyItemError,
 };

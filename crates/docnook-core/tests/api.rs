@@ -4,8 +4,10 @@
 #![cfg(feature = "api")]
 
 use bytes::Bytes;
-use docnook_core::api::{AttemptDto, CompletenessDto, LineDto, ReportDto, from_domain, parse};
-use docnook_core::app::{Added, BytesWrite, Library, Location, SetAside, Upload, Wrote};
+use docnook_core::api::{
+    AttemptDto, CompletenessDto, LineDto, ReportDto, VerdictDto, from_domain, parse,
+};
+use docnook_core::app::{Added, BytesWrite, Library, Location, SetAside, Upload, Verdict, Wrote};
 use docnook_core::domain::{Actor, ByteSize, DocumentId, Level, MediaType, Origin};
 use docnook_core::infra::{BlockingDigester, MemoryLocation, SystemClock};
 
@@ -103,4 +105,9 @@ async fn a_report_survives_json_with_a_line_of_each_kind_it_made() {
         }
     )));
     assert_eq!(parse::level(&back.level).expect("parses"), Level::Content);
+    // The verdict is part of the shape: the healthy document and the set-aside that
+    // finished leave nothing to attend to, and a client reads that back as the value.
+    assert_eq!(report.verdict(), Verdict::Clean);
+    assert_eq!(back.verdict, VerdictDto::Clean);
+    assert_eq!(parse::verdict(back.verdict), report.verdict());
 }

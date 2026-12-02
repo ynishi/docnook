@@ -1,0 +1,112 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:82b2d22fef52673b2c79b17bbe0dc5dbc3cb3cb9c4ceeca2eb0668bdf404e1c8",
+      "link": "tests",
+      "name": "crates/docnook/src/cli.rs::tests::the_token_is_not_an_argument",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0ac0aa179b339456a9a2230e5002323cb79cb2a241cb94fc2d1f75b7e1c78aa5",
+      "link": "tests",
+      "name": "crates/docnook/src/client/server_url.rs::tests::a_refusal_does_not_repeat_the_text",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:6381812644b947c1432e76da46b97030a8af1b303c4f17c60f0ef2153ea00d37",
+      "link": "tests",
+      "name": "crates/docnook/src/client/server_url.rs::tests::what_an_address_may_be",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:654e9a0b58b164361bd3a086f84e6f0f33b1dbd22bbab6b2aa9863dc033e805b",
+      "link": "tests",
+      "name": "crates/docnook/src/client/token.rs::tests::a_token_is_visible_ascii_without_blanks_inside",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:f28ef27ad4e4f6b3e13a9a27f80caf62c86582df0eb0cedd2546d53a5f2838b9",
+      "link": "tests",
+      "name": "crates/docnook/src/client/token.rs::tests::a_token_never_shows_its_text",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:11915a0f4c5ca3cb323fbc6b1b28a42881306514be888c1a005355cab7a8f22b",
+      "link": "tests",
+      "name": "crates/docnook/src/client/token.rs::tests::no_error_says_the_token",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:9ba0a289d71daaec4cb54006feadd2abc39090768e34f81fefba7d163539efb9",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/failure.rs::tests::what_the_file_system_said_is_not_repeated",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:d376d6b605541d56715391dab0cf66e92da9ba06f326b78e2c77f8d262b8cc80",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::a_redirect_is_not_followed",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a9f5f09c344427f87513d609d1b5cea7440a15ae27d6a3ee879120922d6e8dbf",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::no_connection_is_a_connect_failure_and_nothing_shows_the_token",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:733427d763fa0a526e8c671d7e8a13db31afa944c936b590eb4e2424bb40a9f6",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::a_token_file_that_others_can_read_is_refused",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:66c1c51716ff58538b5218bc8ce29fd5e0e534325b5bce707750f5d4722b6401",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::the_token_is_never_printed_and_is_never_an_argument",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796188547904,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a2352e-2ee9-7062-8edc-947858fb3fbd",
+  "kind": "decision",
+  "reason": "Read: REQ-8, SPEC-15 and V-86..V-92 against the client, command and MCP tests they name and the crate doc of docnook.",
+  "revision": "cb7e996a11e6660ab43dc037ae2f1b935a8048cd",
+  "seen": "sha256:6bd3c40f2d3b47ebc4ab794baadc317c5d7a0ac40df46765ddeedeb686b86338",
+  "seen_address": "0271b21d83dd61f118fb780865e51f1aeec395d5",
+  "subject": "01a2f3a0-1c91-7a91-8b91-c0de00000091",
+  "v": 1,
+  "verb": "approve"
+}

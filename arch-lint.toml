@@ -75,6 +75,35 @@ paths = ["crates/docnook-server/src/config.rs"]
 name = "server-send"
 paths = ["crates/docnook-server/src/send.rs"]
 
+# The parts of `docnook`, the umbrella package. `client` is the client of the HTTP surface (the
+# library feature `client`); the rest are the command (`cli`, `exit`, `main`) and its MCP
+# server (`mcp`, with the one file that makes an error result in a scope of its own).
+# Tests are in the files they test, or in `tests/`, and are not in a scope of their own.
+[[scopes]]
+name = "umbrella-client"
+paths = ["crates/docnook/src/client.rs", "crates/docnook/src/client/**"]
+
+[[scopes]]
+name = "umbrella-cli"
+paths = ["crates/docnook/src/cli.rs"]
+
+[[scopes]]
+name = "umbrella-exit"
+paths = ["crates/docnook/src/exit.rs"]
+
+[[scopes]]
+name = "umbrella-main"
+paths = ["crates/docnook/src/main.rs"]
+
+[[scopes]]
+name = "umbrella-mcp"
+paths = ["crates/docnook/src/mcp.rs", "crates/docnook/src/mcp/**"]
+exclude = ["crates/docnook/src/mcp/failure.rs"]
+
+[[scopes]]
+name = "umbrella-mcp-failure"
+paths = ["crates/docnook/src/mcp/failure.rs"]
+
 # The parts of `docnook-store`. `form` is the stored form every adapter shares; it knows no
 # provider and no client. `wire` is what the adapters over the S3 API have in common and is
 # not an adapter. `s3`, `b2` and `gcs` are the adapters; the tests of each live in its own folder.
@@ -312,3 +341,78 @@ deny = [
     "crate::config", "crate::config::**",
 ]
 message = "send gives a body of bytes a time to be sent in; it knows no handler, no status, no place and no token."
+
+# `docnook`. What each part may not name is what it must not decide.
+
+# The client talks to the server and knows nothing of who is using it: not the argument
+# parser, not the MCP server, not the directory the MCP server's files are in, not the
+# environment (the address and the token are given to it as values), and not how a process
+# ends. It is the only part that names the HTTP library.
+[[restrict-use]]
+name = "umbrella-client-knows-no-front-end"
+scope = "umbrella-client"
+deny = [
+    "clap", "clap::**",
+    "rmcp", "rmcp::**",
+    "cap_std", "cap_std::**", "cap_fs_ext", "cap_fs_ext::**", "rustix", "rustix::**",
+    "std::env", "std::env::**",
+    "std::process", "std::process::**",
+]
+message = "the client is given an address and a token and gives back shapes and failures; it names no front end, no environment and no process."
+
+# The command reaches the server through the client, never through the HTTP library, and does not
+# end the process itself: `exit` is the one place that says how.
+[[restrict-use]]
+name = "umbrella-cli-names-no-http-library"
+scope = "umbrella-cli"
+deny = [
+    "reqwest", "reqwest::**",
+    "std::process", "std::process::**",
+]
+message = "a command calls the client, which is the only part that names the HTTP library, and ends through `exit`."
+
+[[restrict-use]]
+name = "umbrella-main-ends-through-exit"
+scope = "umbrella-main"
+deny = [
+    "reqwest", "reqwest::**",
+    "std::process", "std::process::**",
+]
+message = "main returns an `Exit`; the one place that names how a process ends is `exit`."
+
+# `exit` maps how a command ended to its code. It looks at no answer's shape and runs nothing.
+[[restrict-use]]
+name = "umbrella-exit-maps-only"
+scope = "umbrella-exit"
+deny = [
+    "reqwest", "reqwest::**",
+    "serde_json", "serde_json::**",
+    "clap", "clap::**",
+    "rmcp", "rmcp::**",
+    "cap_std", "cap_std::**",
+    "tokio", "tokio::**",
+]
+message = "exit says which code an outcome has and does nothing else; it is the only part that names `std::process::ExitCode`."
+
+# The MCP server calls the client and the root. An error result with `isError: true` is made
+# by `mcp::failure` and nowhere else in the module, so that what a failure says is told in one
+# place.
+[[restrict-use]]
+name = "umbrella-mcp-makes-no-error-result"
+scope = "umbrella-mcp"
+deny = [
+    "reqwest", "reqwest::**",
+    "std::process", "std::process::**",
+    "CallToolResult::error", "CallToolResult::structured_error",
+    "rmcp::model::CallToolResult::error", "rmcp::model::CallToolResult::structured_error",
+]
+message = "a tool returns `Err(ToolError)`; `mcp::failure` is the one place that makes a result with `isError: true`."
+
+[[restrict-use]]
+name = "umbrella-mcp-failure-names-no-http-library"
+scope = "umbrella-mcp-failure"
+deny = [
+    "reqwest", "reqwest::**",
+    "std::process", "std::process::**",
+]
+message = "failure tells what failed; it names no HTTP library and does not end a process."

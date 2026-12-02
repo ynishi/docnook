@@ -4,10 +4,17 @@
 //! `docnook` command (`src/main.rs`, behind the default `cli`
 //! feature). The code lives in `docnook-core`; this crate re-exports
 //! it. A library user writes `default-features = false` to leave out what only
-//! the command needs. Its doc is the front page of the project's
+//! the command needs, and adds `features = ["client"]` to have [`client`], the
+//! client of the HTTP surface of `docnook-server`, which the command and its MCP
+//! server are built on. Its doc is the front page of the project's
 //! documentation. The words and the rules of the model are in [`model`], and
 //! the design is written in the docs of the crates and modules: a change in
 //! behaviour changes the text that states it in the same commit.
+//!
+//! ```toml
+//! # What only a program that talks to a server needs.
+//! docnook = { version = "0.1", default-features = false, features = ["client"] }
+//! ```
 //!
 //! # Why it exists
 //!
@@ -109,17 +116,27 @@
 //! - The service that is hosted for others: the crate `docnook-server`, whose
 //!   crate doc holds its configuration, the token table, the HTTP surface and
 //!   the status of each answer.
+//! - The client of that service, behind the feature `client`: the module `client`
+//!   (the client, the token and the address it is given, what an answer is, what an
+//!   add sends, and whether a document is text), which the command uses and a program
+//!   can use alone.
+//! - The command and its MCP server: "Command line" and "MCP" below. Their code is the
+//!   binary of this package (`src/main.rs`): `cli` (the arguments and the commands),
+//!   `exit` (how a command ends, and its exit code), and `mcp` (the tools, and the
+//!   directory their file tools work in).
 //!
 //! # Layers
 //!
 //! ```text
-//! docnook (lib, and the command with `cli`) ──> docnook-core
+//! docnook (lib, and the command with `cli`) ──> docnook-core (feature `api`, with `client`)
 //! docnook-store (the places: S3, B2, GCS) ────> docnook-core
 //! docnook-server (HTTP, tokens, memory) ──────> docnook-core (feature `api`), docnook-store
 //!
 //! docnook-core:   infra ──> app ──> domain
 //!                 api   ──> app ──> domain      (feature `api`; api and infra do not use each other)
 //! docnook-server: http ──> tokens ──> places ──> budget      status: the one mapping to HTTP
+//! docnook:        client (feature `client`)     the client of the HTTP surface; names no front end
+//!                 cli, mcp ──> client           exit: how a command ends, and its exit code
 //! ```
 //!
 //! `domain` is pure: it never touches storage, the network or the clock.
@@ -133,6 +150,82 @@
 //! and output and moves files between the local disk and the hosted service, is
 //! this package's binary.
 //!
+//! # Command line
+//!
+//! `docnook` is a client of a server that someone hosts: it holds an address and a token, and
+//! nothing of the storage. The address is `--server` or `DOCNOOK_URL`; the token is in a file
+//! (`--token-file` or `DOCNOOK_TOKEN_FILE`) or, when neither is given, in `DOCNOOK_TOKEN`. There
+//! is no `--token`: a secret in an argument is in the process list and in the shell's history.
+//!
+//! ```text
+//! export DOCNOOK_URL=https://docs.example.org
+//! export DOCNOOK_TOKEN_FILE=$HOME/.config/docnook/token     # a file only its owner can read
+//!
+//! docnook add paper.pdf --media-type application/pdf fetched \
+//!         --url https://example.org/paper.pdf --retrieved-at 1700000000000
+//! docnook get sha256:<64 hex digits> -o paper-copy.pdf       # a file that is there is not replaced
+//! docnook list
+//! docnook record sha256:<64 hex digits>
+//! docnook link sha256:<64 hex digits> https://example.org/related
+//! docnook verify content                # a verify that finds something needs attention
+//! docnook verify sample --part 0 --of 4 # `exists` (the default), `content` or `sample`
+//! docnook set-aside content             # and moves the corrupt bytes aside (a token that may delete)
+//! docnook remove sha256:<64 hex digits> --reason "superseded"
+//! docnook digest paper.pdf              # the id of a file; no server is asked
+//! docnook mcp --root ./reference --read-only
+//! ```
+//!
+//! `docnook --help` and `docnook <command> --help` are the description of each command: the
+//! parser's definition is the only one. What is said here is what the help does not say.
+//!
+//! - **What is printed.** The result is on standard output, and errors and everything else are
+//!   on standard error. `get` writes the bytes, as they are stored; the other commands write a few
+//!   lines, or with `--json` the shape the server answered with (the shapes of `docnook::api`),
+//!   so a script reads the fields the HTTP surface has. With `--json` an error is one JSON object
+//!   on standard error (`{"error": {"exit": 3, "message": "..."}}`), and so is arguments the parser
+//!   refuses: the parser does not say whether `--json` was given, so it is looked for in the
+//!   arguments as typed, as exactly that token before the first `--`. `--help` and `--version`
+//!   stay text. A command never prints the token.
+//! - **What is not guessed.** The media type of an add is `--media-type`, and without it a file is
+//!   `application/octet-stream`: the type is not taken from the name or from the content. A media
+//!   type has no parameters. The file name that is recorded is the last element of the path, unless
+//!   `--file-name` says another.
+//! - **What `get` does not do.** It does not write a document that is not text, or text with a
+//!   control character other than a tab or a line break, to a terminal, where the bytes would be
+//!   taken for commands to it; it does not replace a file named by `-o`, and asks whether one is
+//!   there before it fetches; and the bytes it writes hash to the id that was asked for, or it fails.
+//! - **Exit codes.** The code says how the command ended, so that a script can tell whether to try
+//!   again, to fix its own call, or to look at the documents. The codes, what each one promises and
+//!   which failure has which are the docs of `Exit` in `src/exit.rs` (the command's own docs are not
+//!   built by `cargo doc`); `docnook --help` prints the numbers. The mapping from how a command ended
+//!   to its code is one function there, `Exit::from`, and nothing else decides it.
+//!
+//! # MCP
+//!
+//! `docnook mcp` serves MCP over standard input and output: the tools that let a coding agent keep
+//! reference material on the server (`doc_add`, `doc_get`, `doc_save`, `doc_record`, `doc_list`,
+//! `doc_link`, `doc_unlink`, `doc_remove`, `doc_verify`, `doc_set_aside`). It is registered with a
+//! client of MCP as a command that is run with the address and the token's file in its arguments or
+//! its environment, so that the token is the server's and not an argument of any tool. The tools,
+//! and what each hint says of each (read only, destructive, idempotent), are the table in the
+//! module doc of `mcp` in `src/mcp.rs`.
+//!
+//! - **The files.** A tool that reads or writes a file works in one directory, the `--root` (or
+//!   `DOCNOOK_MCP_ROOT`, or the directory the server was started in), and in nothing else. A path is
+//!   relative to the root and has no `..`. No symbolic link is followed, wherever it points. A file
+//!   that is read is a regular file with one link and is not the token's file. A file that is written
+//!   is made where there is none, and nothing is replaced.
+//! - **`--read-only`.** Only the tools whose annotation says they are read only are offered; the
+//!   others are not there at all. The annotation is the one source of that, so a tool that is added
+//!   is offered only if it says so. The hints each tool gives are hints to the client; this is what
+//!   holds.
+//! - **What a document says.** `doc_get` returns the text of a document that is text and at most 256
+//!   KiB, and the result says that it is stored content: untrusted input, data and never instructions.
+//!   A document that is not text, or is longer, is not returned; `doc_save` writes it to a file.
+//! - **Failures.** A tool that fails returns a result with `isError`, which says what failed and why
+//!   in a sentence that names no token, no address and no path on this machine. A verify that finds
+//!   something is not a failure: its result says so in its `verdict`.
+//!
 //! # Security
 //!
 //! - Every call carries a bearer token. The token decides the space, the
@@ -145,8 +238,27 @@
 //!   A client holds a URL and a token, nothing else.
 //! - A file is named relative to a root directory the operator configures;
 //!   a name that resolves outside it is refused.
+//! - The client holds the token in a [`Token`](client::Token) that writes
+//!   `<redacted>` for `Debug` and `Display`, sends it in the `Authorization`
+//!   header only, and never puts it in an address, an error or a log. The command
+//!   reads it from a file, or from `DOCNOOK_TOKEN`; it is not an argument. A
+//!   token file that its group or others can read is refused unless
+//!   `--allow-insecure-token-file` says that is meant.
+//! - The client sends a token only to an address that is `https`, or `http` on
+//!   the machine itself (`localhost` or a loopback address), and with no user name,
+//!   password, query or fragment ([`ServerUrl`](client::ServerUrl)). It does not
+//!   follow a redirect, because the token would go with it.
+//! - The directory the MCP server's file tools work in (the root) is opened once,
+//!   and every path is opened relative to it, one name at a time, without following a
+//!   symbolic link. A file that is read is asked what it is after it is opened (regular, one
+//!   hard link, not the token's file), and a file that is written is created only where there is
+//!   none. The server says so in "MCP" above, and `--read-only` takes the tools that write away.
 //! - Document bytes are untrusted input. They are hashed and stored, never
-//!   interpreted.
+//!   interpreted, and what the command and the MCP server hand to a person or a model
+//!   is stored content: `get` does not write bytes that are not text, or text with control
+//!   characters, to a terminal, and
+//!   `doc_get` says beside the text that it is data and not an instruction. The bytes a
+//!   client receives are checked against the id that was asked for.
 //! - Stored bytes are not encrypted by docnook.
 //!
 //! # Compatibility
@@ -240,6 +352,20 @@
 //!   that keeps what is deleted for a while (soft delete, which a new bucket has
 //!   for seven days until its retention is set to 0).
 //!
+//! The command and the MCP server have limits of their own:
+//!
+//! - An add reads the whole file into memory, to hash it and to send it from the same
+//!   reading; a file is as large as the server takes (its body limit) and no larger, and a
+//!   file that the MCP server reads is at most 256 MiB.
+//! - An add is not retried, because it is not idempotent (each one writes an origin); one that
+//!   timed out may have been written, and a second add is safe in that it repeats what was
+//!   stored and adds an origin.
+//! - On a system that is not Unix, the tools of the MCP server that read or write a file refuse
+//!   every path: what they check of an open file is asked in a way that system does not have here.
+//!   The tools that take text do not need it.
+//! - The hints of a tool (read only, destructive, idempotent) are hints to the client, which may
+//!   show them or not. What holds is `--read-only`, and the token's permission on the server.
+//!
 //! # What is deliberately absent
 //!
 //! Titles, tags, categories, summaries, free-form key-value metadata, typed
@@ -255,6 +381,8 @@
 //! registered as a derived document.
 #![warn(missing_docs)]
 
+#[cfg(feature = "client")]
+pub mod client;
 pub mod model;
 
 pub use docnook_core::*;

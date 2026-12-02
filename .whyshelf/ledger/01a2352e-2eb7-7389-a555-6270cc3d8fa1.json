@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:9198bdbe7a39cb37fd51ce7255ba8b23ab043c145e5afbf547cde15f9806c1ac",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp.rs::tests::a_token_that_may_not_delete_is_refused_by_the_server_and_told_as_a_failure",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:5322a0ed19a00bbc78219545a2f70e1ec88fdbc1a9e210bbcefb7e46f02fef66",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp.rs::tests::each_tool_says_what_it_is_honestly",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:26b1bd82e404ad5f675da3c24bdcb7e4e67146029a9ce77874336e0edf0f56e0",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp.rs::tests::read_only_offers_exactly_the_tools_whose_annotation_says_read_only",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:780cae2879a5b74a38344981314ff635acfca483831f40e7b7dbc387a3fc5e4b",
+      "link": "tests",
+      "name": "crates/docnook/tests/mcp.rs::read_only_offers_only_the_tools_that_read",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796188547904,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a2352e-2eb7-7389-a555-6270cc3d8fa1",
+  "kind": "decision",
+  "reason": "Read: REQ-8, SPEC-15 and V-86..V-92 against the client, command and MCP tests they name and the crate doc of docnook.",
+  "revision": "cb7e996a11e6660ab43dc037ae2f1b935a8048cd",
+  "seen": "sha256:ea67cdadc135b5b242c66ec660a601775c8e8360cfadd0234c9c743ff0a267bc",
+  "seen_address": "971efed5ebaa26081f2b05368c16fed3cc2c08c8",
+  "subject": "01a2f3a0-1c88-7a88-8b88-c0de00000088",
+  "v": 1,
+  "verb": "approve"
+}

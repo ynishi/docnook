@@ -1,0 +1,70 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:8940f99226717016d1aac8d25bc01e45531b5ed3650b58da17719379650880d0",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp.rs::tests::a_file_of_the_root_is_added_and_a_document_is_saved_to_a_new_file",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a4f8c8736674539ab202e0725d5d31f61626846ffb3a491082183d624678650d",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::a_document_goes_in_and_comes_back_as_it_was",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:044064922b6ba1ecdd41e13f04ab9c072ef9987e658a7a7827f26845aa5d7473",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::how_long_a_body_is_decides_whether_it_is_read",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:53008e788ace0be8ec6b16b7ca2bd417a172ac554d39a22f9166e4bc3a1fad53",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::the_bytes_received_must_hash_to_the_id_asked_for",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:57ff1db04e019eee76a44af0e858e1d6f6a32178e3fe3fe1995bd09bc5edb709",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::a_file_is_added_and_comes_back_byte_for_byte",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796188547904,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a2352e-2e9a-7626-82e8-ae209e484363",
+  "kind": "decision",
+  "reason": "Read: REQ-8, SPEC-15 and V-86..V-92 against the client, command and MCP tests they name and the crate doc of docnook.",
+  "revision": "cb7e996a11e6660ab43dc037ae2f1b935a8048cd",
+  "seen": "sha256:9db10103a18386e3921421b48c55d7ffd1dea2873a9b93c062bfcd62033c05a4",
+  "seen_address": "d9d260a2dff246f7173150e28e3b773c25939635",
+  "subject": "01a2f3a0-1c86-7a86-8b86-c0de00000086",
+  "v": 1,
+  "verb": "approve"
+}

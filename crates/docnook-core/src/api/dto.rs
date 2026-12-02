@@ -400,6 +400,19 @@ pub enum RemovedDto {
     },
 }
 
+/// Whether a verify found something that needs a person's attention, as
+/// [`Report::verdict`](crate::app::Report::verdict) decides it. It is in the shape of
+/// a report so that a client reads the decision and does not make it again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VerdictDto {
+    /// Every document is as its record says, or was set aside.
+    Clean,
+    /// Some document is not as its record says, could not be checked, or was
+    /// set aside with a result that leaves it unsettled.
+    NeedsAttention,
+}
+
 /// How much of a place a verify looks into.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -612,6 +625,9 @@ pub struct ReportDto {
     pub lines: Vec<LineDto>,
     /// How many lines are of each kind.
     pub counts: CountsDto,
+    /// Whether anything in the lines needs attention. The one decision is
+    /// [`Report::verdict`](crate::app::Report::verdict); a client reads it here.
+    pub verdict: VerdictDto,
 }
 
 /// The documents a space holds.
@@ -622,12 +638,149 @@ pub struct ListDto {
 }
 
 /// Why a call failed, for a client to read.
+///
+/// `code` is text, not an [`ErrorCodeDto`], so that a client reads an answer of a
+/// later version of the server whose code it does not know; it reads the text with
+/// `ErrorCodeDto::from_str`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorDto {
-    /// A short name of the kind of failure, stable across versions.
+    /// A short name of the kind of failure, stable across versions: the
+    /// [`as_str`](ErrorCodeDto::as_str) of an [`ErrorCodeDto`].
     pub code: String,
     /// A sentence for a person. It names no place and no credential.
     pub message: String,
+}
+
+/// The codes of an error answer, by the name each has: the `code` of an
+/// [`ErrorDto`]. One definition of the names, so that the server that writes them
+/// and a client that reads them cannot differ; the status, the sentence and whether to
+/// try again are the server's (`docnook-server`, the table of its `status`), and a client
+/// keeps no copy of them.
+///
+/// A version can add a code. A client that reads a name it does not know has an answer
+/// it cannot classify, and says so.
+///
+/// The names are written once, in [`as_str`](ErrorCodeDto::as_str): the JSON form writes that
+/// name, and reads one through `FromStr`, which looks the name up in
+/// [`ALL`](ErrorCodeDto::ALL) by `as_str`, so there is no second spelling to drift from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ErrorCodeDto {
+    /// A query, a path or a JSON value is wrong.
+    Invalid,
+    /// The request is not authenticated.
+    Unauthorized,
+    /// The token may not delete.
+    Forbidden,
+    /// The document is larger than the server takes.
+    TooLarge,
+    /// The body is longer than the size given.
+    SizeMismatch,
+    /// The bytes do not hash to the id given.
+    DigestMismatch,
+    /// A document was said to be derived from itself.
+    DerivedFromItself,
+    /// The bytes stored under the id do not hash to it.
+    Corrupt,
+    /// The document is not stored.
+    NotStored,
+    /// The bytes read back after a write were not intact.
+    ReadBackMismatch,
+    /// The place refused the call.
+    StoreDenied,
+    /// The place is unavailable.
+    Unavailable,
+    /// The server holds as much memory as it may.
+    Busy,
+    /// The request ran out of time.
+    Timeout,
+    /// The server failed.
+    Internal,
+    /// No route has the path.
+    NotFound,
+    /// The route does not take the method.
+    MethodNotAllowed,
+}
+
+/// A name that is not the name of an error code this version knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("not the name of an error code")]
+pub struct UnknownErrorCode;
+
+impl ErrorCodeDto {
+    /// Every code.
+    pub const ALL: [Self; 17] = [
+        Self::Invalid,
+        Self::Unauthorized,
+        Self::Forbidden,
+        Self::TooLarge,
+        Self::SizeMismatch,
+        Self::DigestMismatch,
+        Self::DerivedFromItself,
+        Self::Corrupt,
+        Self::NotStored,
+        Self::ReadBackMismatch,
+        Self::StoreDenied,
+        Self::Unavailable,
+        Self::Busy,
+        Self::Timeout,
+        Self::Internal,
+        Self::NotFound,
+        Self::MethodNotAllowed,
+    ];
+
+    /// The name of the code, as an [`ErrorDto`] carries it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Invalid => "invalid",
+            Self::Unauthorized => "unauthorized",
+            Self::Forbidden => "forbidden",
+            Self::TooLarge => "too_large",
+            Self::SizeMismatch => "size_mismatch",
+            Self::DigestMismatch => "digest_mismatch",
+            Self::DerivedFromItself => "derived_from_itself",
+            Self::Corrupt => "corrupt",
+            Self::NotStored => "not_stored",
+            Self::ReadBackMismatch => "read_back_mismatch",
+            Self::StoreDenied => "store_denied",
+            Self::Unavailable => "unavailable",
+            Self::Busy => "busy",
+            Self::Timeout => "timeout",
+            Self::Internal => "internal",
+            Self::NotFound => "not_found",
+            Self::MethodNotAllowed => "method_not_allowed",
+        }
+    }
+}
+
+impl std::str::FromStr for ErrorCodeDto {
+    type Err = UnknownErrorCode;
+
+    fn from_str(text: &str) -> Result<Self, UnknownErrorCode> {
+        Self::ALL
+            .into_iter()
+            .find(|code| code.as_str() == text)
+            .ok_or(UnknownErrorCode)
+    }
+}
+
+impl std::fmt::Display for ErrorCodeDto {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for ErrorCodeDto {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ErrorCodeDto {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = <std::borrow::Cow<'de, str>>::deserialize(deserializer)?;
+        text.parse().map_err(serde::de::Error::custom)
+    }
 }
 
 /// The body of a request to attach or take off a link.

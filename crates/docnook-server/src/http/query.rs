@@ -1,9 +1,11 @@
 //! The query strings of the HTTP surface, read into the values of `docnook-core`.
 //!
-//! What a query string means is a matter of the URL, so it is read here and not in
-//! `docnook_core::api` (which reads JSON only): the text is percent-decoded, each
-//! name is checked against the names the path takes, and each value is given to the
-//! constructor of the value it stands for (`MediaType::new`, `Uri::new`, and the
+//! What a query string means is a matter of the URL, so it is read here: the text is
+//! percent-decoded, and the names the path takes, which parameters it needs and what the
+//! number and the kind of origin are, are the shapes of `docnook_core::api::query`
+//! (`AddQueryDto`, `RemoveQueryDto`, `UnlinkQueryDto`), which the client makes the query
+//! from, so the names are written once. What this module adds is that each value is given to
+//! the constructor of the value it stands for (`MediaType::new`, `Uri::new`, and the
 //! others), so that what comes out meets the rules of its type.
 //!
 //! | path | parameters |
@@ -23,83 +25,26 @@
 //!
 //! A [`QueryError`] names the parameter and the rule; it never repeats the value.
 
-use std::collections::BTreeMap;
-
-use docnook_core::api::{OriginKindDto, parse};
+use docnook_core::api::query::{FILE_NAME, FROM, MEDIA_TYPE, REASON, TOOL, URI, URL};
+use docnook_core::api::{
+    AddQueryDto, OriginDto, QueryFault, RemoveQueryDto, UnlinkQueryDto, parse,
+};
 use docnook_core::domain::{
     ByteSize, DocumentId, FetchedUrl, FileName, MediaType, Origin, Reason, Timestamp, Tool, Uri,
 };
-use thiserror::Error;
 
-/// A query string that does not say what a path takes.
-#[derive(Clone, Debug, PartialEq, Eq, Error)]
-pub enum QueryError {
-    /// A parameter that this path does not take (or, for an origin, that the chosen
-    /// origin does not take).
-    #[error("the query has a parameter that this request does not take")]
-    NotTaken,
-    /// A parameter that is given more than once.
-    #[error("the parameter `{name}` is given more than once")]
-    Repeated {
-        /// The parameter.
-        name: &'static str,
-    },
-    /// A parameter that is needed and not given.
-    #[error("the parameter `{name}` is needed")]
-    Missing {
-        /// The parameter.
-        name: &'static str,
-    },
-    /// A value that breaks the rule of what it stands for.
-    #[error("the parameter `{name}` is not valid: {why}")]
-    Bad {
-        /// The parameter.
-        name: &'static str,
-        /// The rule, as the type that refused it says it.
-        why: String,
-    },
-}
+/// A query string that does not say what a path takes: the fault of `docnook_core::api`,
+/// whose sentence names the parameter and the rule and never repeats the value.
+pub type QueryError = QueryFault;
 
-/// The parameters of a query, decoded, each name at most once.
-struct Params {
-    values: BTreeMap<&'static str, String>,
-}
-
-impl Params {
-    /// Decodes `raw`, taking only the names in `allowed`.
-    fn read(raw: Option<&str>, allowed: &[&'static str]) -> Result<Self, QueryError> {
-        let mut values = BTreeMap::new();
-        for (name, value) in form_urlencoded::parse(raw.unwrap_or_default().as_bytes()) {
-            let Some(&name) = allowed.iter().find(|&&known| known == name) else {
-                return Err(QueryError::NotTaken);
-            };
-            if values.insert(name, value.into_owned()).is_some() {
-                return Err(QueryError::Repeated { name });
-            }
-        }
-        Ok(Self { values })
-    }
-
-    fn take(&mut self, name: &'static str) -> Option<String> {
-        self.values.remove(name)
-    }
-
-    fn need(&mut self, name: &'static str) -> Result<String, QueryError> {
-        self.take(name).ok_or(QueryError::Missing { name })
-    }
-
-    /// Every parameter has been taken.
-    fn done(self) -> Result<(), QueryError> {
-        if self.values.is_empty() {
-            Ok(())
-        } else {
-            Err(QueryError::NotTaken)
-        }
-    }
+/// The pairs of a raw query, percent-decoded.
+fn decoded(raw: Option<&str>) -> impl Iterator<Item = (String, String)> + '_ {
+    form_urlencoded::parse(raw.unwrap_or_default().as_bytes())
+        .map(|(name, value)| (name.into_owned(), value.into_owned()))
 }
 
 fn bad(name: &'static str, why: &dyn std::fmt::Display) -> QueryError {
-    QueryError::Bad {
+    QueryFault::Bad {
         name,
         why: why.to_string(),
     }
@@ -125,74 +70,37 @@ pub struct AddQuery {
 /// [`QueryError`] for a parameter that is not taken, given twice, missing or not
 /// valid.
 pub fn add(raw: Option<&str>, content_type: Option<&str>) -> Result<AddQuery, QueryError> {
-    let mut params = Params::read(
-        raw,
-        &[
-            "size",
-            "media_type",
-            "file_name",
-            "origin",
-            "url",
-            "retrieved_at",
-            "from",
-            "tool",
-            "version",
-        ],
-    )?;
-    let size = params.need("size")?;
-    let size = size
-        .parse::<u64>()
-        .map_err(|_| bad("size", &"not a whole number of bytes"))?;
-    let media_type = match params.take("media_type") {
+    let shape = AddQueryDto::from_pairs(decoded(raw))?;
+    let media_type = match shape.media_type {
         Some(text) => text,
         None => content_type
             .and_then(|header| header.split(';').next())
             .map(|text| text.trim().to_owned())
-            .ok_or(QueryError::Missing { name: "media_type" })?,
+            .ok_or(QueryFault::Missing { name: MEDIA_TYPE })?,
     };
-    let media_type = MediaType::new(&media_type).map_err(|why| bad("media_type", &why))?;
-    let file_name = params
-        .take("file_name")
+    let media_type = MediaType::new(&media_type).map_err(|why| bad(MEDIA_TYPE, &why))?;
+    let file_name = shape
+        .file_name
         .map(|text| FileName::new(&text))
         .transpose()
-        .map_err(|why| bad("file_name", &why))?;
-    // The names of the kinds are those of `OriginDto`, which `docnook_core::api` defines
-    // once (`OriginKindDto`).
-    let kind = match params.take("origin") {
-        None => OriginKindDto::ByHand,
-        Some(name) => name.parse::<OriginKindDto>().map_err(|_| {
-            bad(
-                "origin",
-                &format!("not one of {}", OriginKindDto::choices()),
-            )
-        })?,
+        .map_err(|why| bad(FILE_NAME, &why))?;
+    let origin = match shape.origin {
+        OriginDto::ByHand => Origin::ByHand,
+        OriginDto::Fetched { url, retrieved_at } => Origin::Fetched {
+            url: FetchedUrl::new(&url).map_err(|why| bad(URL, &why))?,
+            retrieved_at: Timestamp::from_unix_millis(retrieved_at),
+        },
+        OriginDto::Derived {
+            from,
+            tool,
+            version,
+        } => Origin::Derived {
+            from: document_id(FROM, &from)?,
+            tool: Tool::new(&tool, &version).map_err(|why| bad(TOOL, &why))?,
+        },
     };
-    let origin = match kind {
-        OriginKindDto::ByHand => Origin::ByHand,
-        OriginKindDto::Fetched => {
-            let url = params.need("url")?;
-            let at = params.need("retrieved_at")?;
-            Origin::Fetched {
-                url: FetchedUrl::new(&url).map_err(|why| bad("url", &why))?,
-                retrieved_at: Timestamp::from_unix_millis(
-                    at.parse::<i64>()
-                        .map_err(|_| bad("retrieved_at", &"not a whole number of milliseconds"))?,
-                ),
-            }
-        }
-        OriginKindDto::Derived => {
-            let from = params.need("from")?;
-            let tool = params.need("tool")?;
-            let version = params.need("version")?;
-            Origin::Derived {
-                from: document_id("from", &from)?,
-                tool: Tool::new(&tool, &version).map_err(|why| bad("tool", &why))?,
-            }
-        }
-    };
-    params.done()?;
     Ok(AddQuery {
-        size: ByteSize::new(size),
+        size: ByteSize::new(shape.size),
         media_type,
         file_name,
         origin,
@@ -210,10 +118,8 @@ fn document_id(name: &'static str, text: &str) -> Result<DocumentId, QueryError>
 /// [`QueryError`] for a parameter that is not taken, given twice, missing or not
 /// valid.
 pub fn remove(raw: Option<&str>) -> Result<Reason, QueryError> {
-    let mut params = Params::read(raw, &["reason"])?;
-    let reason = params.need("reason")?;
-    params.done()?;
-    Reason::new(&reason).map_err(|why| bad("reason", &why))
+    let shape = RemoveQueryDto::from_pairs(decoded(raw))?;
+    Reason::new(&shape.reason).map_err(|why| bad(REASON, &why))
 }
 
 /// Reads the query of an unlink: the link.
@@ -223,8 +129,6 @@ pub fn remove(raw: Option<&str>) -> Result<Reason, QueryError> {
 /// [`QueryError`] for a parameter that is not taken, given twice, missing or not
 /// valid.
 pub fn unlink(raw: Option<&str>) -> Result<Uri, QueryError> {
-    let mut params = Params::read(raw, &["uri"])?;
-    let uri = params.need("uri")?;
-    params.done()?;
-    Uri::new(&uri).map_err(|why| bad("uri", &why))
+    let shape = UnlinkQueryDto::from_pairs(decoded(raw))?;
+    Uri::new(&shape.uri).map_err(|why| bad(URI, &why))
 }
