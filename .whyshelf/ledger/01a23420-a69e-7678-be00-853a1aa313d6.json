@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:43139d8da76ea82c83d09f8d002c3573fb7981245d79416f147b8fb49f3e1790",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::a_place_that_does_not_answer_ends_the_call_as_unavailable",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a289f3bd6d2f7e410ee22e7058b5fadd1f18f763798cf805f63c57c8b384f483",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::a_conflict_is_tried_once_more_and_then_reported",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:17857143368b00f152bd8b01d83cde748f820075851511d180ab6a1a0600abe4",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::a_place_that_does_not_answer_ends_the_call_as_unavailable",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:cd2994a1e273899aa2c19f58578ef917019c1a8d4d186442d33945c88797b31b",
+      "link": "tests",
+      "name": "crates/docnook-store/src/s3/tests.rs::the_client_has_timeouts_no_retries_and_a_checksum_rule_for_a_custom_endpoint",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796170884379,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23420-a69e-7678-be00-853a1aa313d6",
+  "kind": "decision",
+  "reason": "Read: the Location glossary entry in docnook::model, the docnook-store construction conditions and Limitations, SPEC-13 and V-49..V-74 against the tests they name; earlier documents re-read against the model.",
+  "revision": "01782fec3ab8968beff96c3d9301e86c4aae0e25",
+  "seen": "sha256:0c79a7d2c8f0a79a3e06452b14e62fc99572141ee5eb4d912a2347af334c5dd7",
+  "seen_address": "d7fc2d040a09f08e7cb500ac2d56c43457cfd2cd",
+  "subject": "01a2f3a0-1c64-7a64-8b64-c0de00000064",
+  "v": 1,
+  "verb": "approve"
+}

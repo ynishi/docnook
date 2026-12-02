@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:e418c7a1048aff9a938c493dc1a0e4deab636592d391d364724b59f6e78ba36b",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::an_entry_that_cannot_be_written_is_refused_and_nothing_is_written",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:12c37276be54f9ab7835b0c7e28f3d5db9977987958473cf907ff1ddceb4e4d4",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::an_item_that_is_not_an_entry_is_read_as_unreadable_and_not_dropped",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:bb5035188314ec1e038e11935a90a0b8190ee9692525b78ffd8354c43ab4ecd8",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::documents_follow_every_page_of_the_list",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:fec2b66cea8db93defe82e81a566399176e5eb8dd680d5b3e427b7aa2880c7d1",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::the_items_are_kept_under_the_keys_of_the_form",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796173226468,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23444-6378-74b4-aa7d-1e641b2abb7c",
+  "kind": "decision",
+  "reason": "Read: the GCS retry rules in docnook_store::gcs and form::retryable, V-71 and V-75 against the tests they name; SPEC-13 and V-49..V-74 re-read against the changed store crate.",
+  "revision": "a588c8522fd8a45e9d27271f3b81981b8e5fbedd",
+  "seen": "sha256:4a106202d5b94dc4567d720a049db42be4dc1742be631c062e569603aaa21dc9",
+  "seen_address": "18ca13ab78b8290f2181cbe9b24cbac0f15726ba",
+  "subject": "01a2f3a0-1c73-7a73-8b73-c0de00000073",
+  "v": 1,
+  "verb": "approve"
+}

@@ -1,0 +1,108 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:6d25ed321b65e03fb7c43e05c061e46fffc20f20f2a35b1a150f5bc7c6d47c27",
+      "link": "rustdoc",
+      "name": "docnook::model",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:17411ae7417c1b54d74bdf4f49c3fd217902b3ec52cb796e6f106f8b5a57372a",
+      "link": "rustdoc",
+      "name": "docnook_core::app::Location",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:275940e7efd343c22cd1c9724065266b323a04f5035680102a1e87c75e88eb1b",
+      "link": "rustdoc",
+      "name": "docnook_store",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a0a0c690b7cfe08475a7dad820ed59fae7d98ed4917c7508d2a77547934b55c8",
+      "link": "rustdoc",
+      "name": "docnook_store::ConnectError",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:c85f300d760355003c2e862520ec75082cb7d42e09902b9a46da1c707aa5c0c1",
+      "link": "rustdoc",
+      "name": "docnook_store::b2::B2Location",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:14a8a3e1bc991f48b031e3701eb3d72e7a7a5e80ce66473fc95f602df4e14bca",
+      "link": "rustdoc",
+      "name": "docnook_store::form",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:2507c4e1e45b8690f4f796711b33bfcc887fa87c372b85302c40476c8d21d5c2",
+      "link": "rustdoc",
+      "name": "docnook_store::gcs::GcsLocation",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:bb6f5ac74bf664d41ee030a79e2384f4dd75c7f222c6811e3993a2fe626630ee",
+      "link": "rustdoc",
+      "name": "docnook_store::s3::AwsS3Location",
+      "space": "rust-item",
+      "state": "present"
+    }
+  ],
+  "at": 1796170884379,
+  "expires": null,
+  "frame": [
+    {
+      "address": "0ee965a3b5c1a3349cae22ae00209c7cdbebf4d9",
+      "hash": "sha256:2cc9434cabb3d82628340e11811c2615f4b1cf3632910bce496c5146e300e358",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "5"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-bd1e-713a-a9d8-9249d0c88500"
+    },
+    {
+      "address": "8c64c8e16245520b359d697193b9a0e288bb49e2",
+      "hash": "sha256:7feef89d8f0d45e68a92cfa349ddf9b0506e7930774071440cfef261f3fd2b30",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "6"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-bd22-7685-9739-4395048e41fb"
+    }
+  ],
+  "id": "01a23420-a62c-762d-9a62-a17699eb8e1c",
+  "kind": "decision",
+  "reason": "Read: the Location glossary entry in docnook::model, the docnook-store construction conditions and Limitations, SPEC-13 and V-49..V-74 against the tests they name; earlier documents re-read against the model.",
+  "revision": "01782fec3ab8968beff96c3d9301e86c4aae0e25",
+  "seen": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+  "seen_address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+  "subject": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13",
+  "v": 1,
+  "verb": "approve"
+}

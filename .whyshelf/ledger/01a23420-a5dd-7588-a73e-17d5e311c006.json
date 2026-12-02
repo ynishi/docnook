@@ -1,0 +1,59 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:6d25ed321b65e03fb7c43e05c061e46fffc20f20f2a35b1a150f5bc7c6d47c27",
+      "link": "rustdoc",
+      "name": "docnook::model",
+      "space": "rust-item",
+      "state": "present"
+    }
+  ],
+  "at": 1796170884379,
+  "expires": null,
+  "frame": [
+    {
+      "address": "f9ff21fd5cce63f7ac3f8b7940ea5ddda218bb7f",
+      "hash": "sha256:64a5cae1a533dec133ff2e7c341efe726ab5a3e703dde06f9438e9b40b93dc2c",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "2"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-bd10-73de-b6bc-37a8d1c8a2f2"
+    },
+    {
+      "address": "27eaa516fbf4e597a48832d19352aa5ce631af6f",
+      "hash": "sha256:ce6bd0dee3a0af967c05669235e888e452b0135140c451b0c3762dfc3a049145",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "4"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-bd1a-70f2-8049-e6f2b45807b4"
+    }
+  ],
+  "id": "01a23420-a5dd-7588-a73e-17d5e311c006",
+  "kind": "decision",
+  "reason": "Read: the Location glossary entry in docnook::model, the docnook-store construction conditions and Limitations, SPEC-13 and V-49..V-74 against the tests they name; earlier documents re-read against the model.",
+  "revision": "01782fec3ab8968beff96c3d9301e86c4aae0e25",
+  "seen": "sha256:448794c277797d7594243b1fd375f815d93422df4f4c2a1ee0f73e7f3feaa47d",
+  "seen_address": "f98d2683edf60e56ec0f36f7ccc3b1f70e748694",
+  "subject": "01a2276e-e687-744a-a70c-b2e174d2bfa0",
+  "v": 1,
+  "verb": "approve"
+}

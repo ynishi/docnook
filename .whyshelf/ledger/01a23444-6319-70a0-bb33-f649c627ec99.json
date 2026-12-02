@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:5378fedce8af50bbb22544b094731c33ad7f042ee7c2c32f44335932a0df4288",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::a_delete_takes_every_version_and_delete_marker_whatever_order_they_are_listed_in",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1c7468c4325af8e19a00672b56678cd3186bc608f692ab43ec0edcd0dc92fb67",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::a_name_under_a_delete_marker_can_be_created_and_then_holds_one_live_version",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:8e9b6243d8cad24a304951266521cf26e7cf1a5b8d676d6df3f363fa0e2ecf78",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::no_request_asks_for_a_condition_and_a_version_is_deleted_by_its_id",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:2950402026f73b436835692891541ee2ef63a69788b282198bb768419fadf526",
+      "link": "tests",
+      "name": "crates/docnook-store/src/b2/tests.rs::the_version_is_the_id_of_the_version_the_place_gave",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796173226468,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23444-6319-70a0-bb33-f649c627ec99",
+  "kind": "decision",
+  "reason": "Read: the GCS retry rules in docnook_store::gcs and form::retryable, V-71 and V-75 against the tests they name; SPEC-13 and V-49..V-74 re-read against the changed store crate.",
+  "revision": "a588c8522fd8a45e9d27271f3b81981b8e5fbedd",
+  "seen": "sha256:fdf1430fbd319caeb245fa7943c65a5c41b13d44882e756bb18faa2ae292af69",
+  "seen_address": "d8b4170bf2a80d7c733bf5fceb0186e5baf2b351",
+  "subject": "01a2f3a0-1c61-7a61-8b61-c0de00000061",
+  "v": 1,
+  "verb": "approve"
+}

@@ -1,0 +1,119 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:af918d55f2fb5ecb1e8b76a1fcb6f1364f13a44342450f44151209cb9e3d79ff",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::b1_bytes_and_version_are_of_one_object",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:e581dc261964bb83fb1177f88597bee34325362062525a67fcfce751f2b754f0",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::b2_the_same_version_is_the_same_bytes",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:66f270099a5b0e0bbc1fcea0feae76590a3dd3b471dac93617d237c3d634afbe",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::c1_created_bytes_can_be_read",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3d73eded5b2ead8002d2cac8d5af29bef6d6b1ab952bdb4f7bb9b69a341d3bef",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::c2_earlier_bytes_are_kept",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:59e65ae6936d7de761d5c1840051f67ab48d3106090ef251c9b6669703d67937",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::c3_concurrent_creates_have_one_winner",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:79954516ba3d8752c7e567779debaff42d05b92b8653ab3444e215ca912167eb",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::c3_created_only_when_nothing_was_there",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:21344670a1dc8500c71978e8a2b674b99486893efa12aa34a505563ee84b019a",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::c4_the_content_is_not_looked_at",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:7dade87fd818b36aad4acbf2a883cda6a4cd9f68801bc90ad4794a01055767ed",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::g0_read_after_write",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:6ebd42e2b9501d1cbe777f1ab804dd3a513738e5b87c4d4ff970256370ae25c9",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::g0_read_after_write_through",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:4f8f943c201a19c2b57452ec384bde11c0302601f5f19921adb632d3f7fa46b1",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::size_is_the_length_of_the_bytes",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:f420be6ce8d6258273b66e386568c8eb2285937dc01379d52d0c699cfcf0f4f0",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::v1_other_content_has_another_version",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:e8e4c7b62c7c9b4663a95a8e066f8e13987c79fd3929882d8e4dc143f6b8995b",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::v3_the_version_stays_until_written_again",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796170884379,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23420-a6bb-704e-a1fe-833a4393753b",
+  "kind": "decision",
+  "reason": "Read: the Location glossary entry in docnook::model, the docnook-store construction conditions and Limitations, SPEC-13 and V-49..V-74 against the tests they name; earlier documents re-read against the model.",
+  "revision": "01782fec3ab8968beff96c3d9301e86c4aae0e25",
+  "seen": "sha256:1e33d91be39ffc4b953f9c36bba711ad4f06f59c81c385130212d0410ebba457",
+  "seen_address": "4e1794aba83cfed2b82cc4055685629cd4a6fbc2",
+  "subject": "01a2f3a0-1c68-7a68-8b68-c0de00000068",
+  "v": 1,
+  "verb": "approve"
+}

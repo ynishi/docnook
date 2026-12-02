@@ -31,6 +31,20 @@ rust-doc:
 deny:
     cargo deny check
 
+# The contract of the Location port, run by the GCS adapter against an emulator of
+# the JSON API of Google Cloud Storage. `DOCNOOK_TEST_GCS_ENDPOINT` names the
+# emulator, such as http://localhost:4443; without it the tests print that they
+# skipped and pass, and `check` runs them that way. With docker, locally:
+#   docker run -d -p 4443:4443 fsouza/fake-gcs-server:1.56.1 -scheme http -public-host localhost:4443
+#   DOCNOOK_TEST_GCS_ENDPOINT=http://localhost:4443 just test-gcs
+test-gcs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -z "${DOCNOOK_TEST_GCS_ENDPOINT:-}" ]; then
+        echo "test-gcs: DOCNOOK_TEST_GCS_ENDPOINT is not set; the tests skip" >&2
+    fi
+    cargo test -p docnook-store --lib gcs::emulator_tests -- --nocapture
+
 # Installs the whyshelf the `shelf` gate needs, at the version this file names.
 shelf-install:
     cargo install --locked whyshelf-cli@{{whyshelf_version}}

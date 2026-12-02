@@ -1,0 +1,140 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:182780fd32c39167b14ff5ef3be7d7bdf5add3d5d04bc9634b35a0cd03edac9b",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a1_an_appended_entry_is_read",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:4ca34dabdb2bfcaf8d1e659d91f6de46ac38f001a12228893e070bfd57f19b1e",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a2_appending_keeps_what_is_stored",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:5081d7a6f330bf7df0d90a8ca0ba1eccc204ba351543aef8bc1f33dc5879889a",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::a2_concurrent_appends_all_stay",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:b76b3ff3ca6af89256c1185b1bcba46be5817fcaeee723f1550bbc713a4684f8",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::d1_delete_leaves_no_bytes_and_keeps_what_was_set_aside",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:db31527d0cf59cca624ca97b9a0d676f45040964dc11733dd2cec71068b45e8b",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::d2_deleting_nothing_succeeds",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:7d91d827bcbb58a7ada59b8d5228ffd4935e3bddbfbfe07105dc1fd42b15dbd9",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s1_other_content_is_not_taken_off",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:5a8f2b2622a90fd924653509a101dff404805fcda5f83d687e8bf0dbc25e5f2d",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s1_the_same_content_is_taken_off_or_left",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a24b40a21f8836bc865eaf578628eeeededf866b4791a77bb94e24208fb0507a",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s2_what_is_taken_off_is_kept_whole",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3b43b7616f67aefb73a6c5a202c7f23adaeccfd0375bc5e780ae2e20374835ff",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s3_moved_takes_the_bytes_off_the_name",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0e113332b951feb5a41f7a3ab97be9328e3bc8718e032a407af403fc06db7854",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s4_changed_and_gone_say_what_the_name_holds",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:95f8f93ee9313a98bff34be9973c9bf29f7b012cf9f3740a13ccd8530e9735e1",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s5_one_of_concurrent_set_asides_moves",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:9d8b812a6c54fc10849d3385a06782a9b19e0764291a32336e26ef5b09d6df5a",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s6_concurrent_set_asides_all_leave_the_name_clear",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:ea255bcdf158205dfcbb743c49f52dded1b704cbb271498d44ed40a170de24a4",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::s6_the_name_does_not_hold_the_bytes_after_a_set_aside",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1bc5fb6a2d85047b2910a36aabfc8bc005ce3c6798ed690ba6dd485f2c9ae6cc",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::x1_aside_reads_what_was_put",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1226e42a89567d5672d99294fdf72aa4baf23d9d6f508fd3a05ef15036eaabfe",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::x2_reading_aside_changes_nothing",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796170884379,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23420-a6c2-70a8-843d-3e32264ffe23",
+  "kind": "decision",
+  "reason": "Read: the Location glossary entry in docnook::model, the docnook-store construction conditions and Limitations, SPEC-13 and V-49..V-74 against the tests they name; earlier documents re-read against the model.",
+  "revision": "01782fec3ab8968beff96c3d9301e86c4aae0e25",
+  "seen": "sha256:e891f4862c5f8ea4dc40eb534aecdb9adbb47ff44a45f923163d0f07e6e63c9d",
+  "seen_address": "6a479e4d17fef6b6c1e5c19a8a6187f412de83de",
+  "subject": "01a2f3a0-1c69-7a69-8b69-c0de00000069",
+  "v": 1,
+  "verb": "approve"
+}

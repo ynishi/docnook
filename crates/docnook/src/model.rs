@@ -29,7 +29,10 @@
 //!   hash, whose origin names its source.
 //! - **Link**: a URI attached to a document as related material. Untyped.
 //! - **Location**: one place the bytes and entries are stored, such as a
-//!   bucket at one provider.
+//!   bucket at one provider. A place is given as a `Location` only when it can
+//!   keep the guarantees of the port, under conditions its adapter states and,
+//!   where it can, checks when it is built. The crate `docnook-store` holds
+//!   the adapters for Amazon S3, Backblaze B2 and Google Cloud Storage.
 //! - **Space**: a closed set of documents. Which space a call reaches is
 //!   decided by the credential, never by an argument.
 //! - **Verify**: checking what is stored against what should be stored, per

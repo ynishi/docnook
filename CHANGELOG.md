@@ -44,6 +44,19 @@ and this project adheres to
 - `docnook-location-tests`, a crate that is not published: one function per
   guarantee of the `Location` contract, run against `MemoryLocation` and meant
   for every adapter's tests.
+- `docnook-store`, a crate that is not published: the adapters of the `Location`
+  port for object stores, `AwsS3Location` (conditional requests; refuses a bucket
+  that keeps versions), `B2Location` (versions kept, one writing process, a
+  lock for each id) and `GcsLocation` (the generation preconditions of the JSON
+  API over HTTP; refuses a bucket that keeps versions or keeps what is deleted
+  for a while), with the stored form they share (`form`). Each is run through
+  every function of `docnook-location-tests` against an in-process stand-in of
+  the API, with the requests it sends checked and the states a stopped call
+  leaves; `GcsLocation` also against an emulator when
+  `DOCNOOK_TEST_GCS_ENDPOINT` names one (`just test-gcs`, a step of the CI
+  workflow).
+- SPEC-13 of the shelf: each place keeps the `Location` contract under its
+  construction conditions.
 
 ### Changed
 

@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:2c1aaaa0d64eeb5e9c7b37f024c96a0aeebd866b5a3c477a5701c865d442f75d",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::an_entry_that_cannot_be_written_is_refused_and_nothing_is_written",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:547504bf6efe40ce9ec02ec0322ebcf3f8e9b2c4498e12934d6de3ff92b6f65d",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::an_item_that_is_not_an_entry_is_read_as_unreadable_and_not_dropped",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:eb82ab100e5a8b85eddf5b1acc577064c2ed210e0d08b15ee432400786451ac2",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::documents_follow_every_page_of_the_list",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:d6a6fa61374630a6423d705a464d96475a816187a8081385fca33007e7d7adf5",
+      "link": "tests",
+      "name": "crates/docnook-store/src/gcs/tests.rs::the_items_are_kept_under_the_keys_of_the_form",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796170884379,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4f4d152d31afc4829f1fd8c01ce3bf0336d12167",
+      "hash": "sha256:b9dd9cfd0200ac7b44543f57f9139d6aa6b9a2d5259a7780853f7d45b5ad0b6a",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "13"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d13-7c13-9d13-5a8b2c4e7f13"
+    }
+  ],
+  "id": "01a23420-a6e1-727c-ac0f-b038b0b7e78d",
+  "kind": "decision",
+  "reason": "Read: the Location glossary entry in docnook::model, the docnook-store construction conditions and Limitations, SPEC-13 and V-49..V-74 against the tests they name; earlier documents re-read against the model.",
+  "revision": "01782fec3ab8968beff96c3d9301e86c4aae0e25",
+  "seen": "sha256:4a106202d5b94dc4567d720a049db42be4dc1742be631c062e569603aaa21dc9",
+  "seen_address": "18ca13ab78b8290f2181cbe9b24cbac0f15726ba",
+  "subject": "01a2f3a0-1c73-7a73-8b73-c0de00000073",
+  "v": 1,
+  "verb": "approve"
+}
