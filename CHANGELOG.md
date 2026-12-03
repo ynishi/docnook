@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
+The first release: `docnook` and `docnook-core` on crates.io.
+
 ### Added
 
 - `GET /v1/summaries` of `docnook-server` and `Library::summaries`: a page of the
