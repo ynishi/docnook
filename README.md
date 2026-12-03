@@ -11,9 +11,11 @@ reading it back, and what is stored can be checked on demand against what
 should be there. Notes live elsewhere and point at a document as
 `doc:sha256:<hex>`.
 
-**Status: design.** The model is written down in the crate documentation
-(`cargo doc --open`, the `docnook::model` module); the implementation follows it.
-Nothing is released.
+**Status: pre-release.** No version is tagged and nothing is published to
+crates.io, so the stored form, the HTTP surface and the command can still
+change. What is built is listed in [CHANGELOG.md](CHANGELOG.md); the model it
+follows is written down in the crate documentation (`cargo doc --open`, the
+`docnook::model` module).
 
 ## Crates
 
