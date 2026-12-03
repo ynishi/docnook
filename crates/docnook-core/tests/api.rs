@@ -5,9 +5,11 @@
 
 use bytes::Bytes;
 use docnook_core::api::{
-    AttemptDto, CompletenessDto, LineDto, ReportDto, VerdictDto, from_domain, parse,
+    AttemptDto, CompletenessDto, LineDto, NextDto, ReportDto, VerdictDto, from_domain, parse,
 };
-use docnook_core::app::{Added, BytesWrite, Library, Location, SetAside, Upload, Verdict, Wrote};
+use docnook_core::app::{
+    Added, BytesWrite, Library, Location, PageSize, SetAside, Start, Upload, Verdict, Wrote,
+};
 use docnook_core::domain::{Actor, ByteSize, DocumentId, Level, MediaType, Origin};
 use docnook_core::infra::{BlockingDigester, MemoryLocation, SystemClock};
 
@@ -69,6 +71,53 @@ async fn an_add_says_what_it_wrote() {
     }
     // The second add recorded another origin, and the shape shows both.
     assert_eq!(from_domain::added(&again).record.origins.len(), 2);
+}
+
+#[tokio::test]
+async fn pages_of_summaries_name_each_document_and_say_what_comes_next() {
+    let library = Library::new(MemoryLocation::new(), SystemClock, BlockingDigester);
+    for bytes in [&b"one"[..], b"two", b"three"] {
+        add_once(&library, &Bytes::copy_from_slice(bytes)).await;
+    }
+    let mut ids: Vec<String> = [&b"one"[..], b"two", b"three"]
+        .iter()
+        .map(|bytes| DocumentId::digest(bytes).to_string())
+        .collect();
+    ids.sort();
+
+    let first = library
+        .summaries(&Start::First, PageSize::new(2).expect("in range"))
+        .await
+        .expect("page");
+    let dto = from_domain::summaries(&first);
+    let listed: Vec<&str> = dto.summaries.iter().map(|s| s.document.as_str()).collect();
+    assert_eq!(listed, [ids[0].as_str(), ids[1].as_str()]);
+    assert_eq!(
+        dto.next,
+        NextDto::After {
+            document: ids[1].clone()
+        }
+    );
+    let value = serde_json::to_value(&dto).expect("serialises");
+    assert_eq!(value["next"]["kind"], "after");
+    assert_eq!(value["next"]["document"], ids[1].as_str());
+    assert_eq!(value["summaries"][0]["content"]["kind"], "stored");
+    assert_eq!(value["summaries"][0]["completeness"], "complete");
+
+    let last = library
+        .summaries(
+            &Start::After(parse::document_id(&ids[1]).expect("an id")),
+            PageSize::new(2).expect("in range"),
+        )
+        .await
+        .expect("page");
+    let dto = from_domain::summaries(&last);
+    assert_eq!(dto.summaries.len(), 1);
+    assert_eq!(dto.next, NextDto::End);
+    assert_eq!(
+        serde_json::to_value(&dto).expect("serialises")["next"],
+        serde_json::json!({"kind": "end"})
+    );
 }
 
 #[tokio::test]

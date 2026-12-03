@@ -40,6 +40,8 @@
 //! | the default media type of an add | [`Upload`] |
 //! | what a call says of an add (media type, file name, origin), from its text | [`Meta::from_parts`] |
 //! | what level a call names | [`level`] |
+//! | what document an answer names | [`named_document`] |
+//! | where the next page starts, which is after the start of the page before | [`next_start`] |
 //! | the names of the parameters of a query | `docnook_core::api::query` (made by [`Client`], read by the server) |
 //!
 //! # Security
@@ -65,7 +67,7 @@ pub use failure::{ConflictKind, DecodeError, Failure, TransportError};
 pub use http::Client;
 pub use input::{InputError, level};
 pub use media::{Body, classify, is_text_media};
-pub use reply::{Headers, reply, reply_bytes};
+pub use reply::{Headers, named_document, next_start, reply, reply_bytes};
 pub use retrieve::{Document, Limit, Retrieved};
 pub use server_url::{ServerUrl, UrlError};
 pub use token::{Token, TokenError};

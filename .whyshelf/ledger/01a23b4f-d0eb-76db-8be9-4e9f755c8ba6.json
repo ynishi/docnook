@@ -1,0 +1,182 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:500a4d3b3abd4e0403975f0c5bf3b430c0ebb4296df858802c6d439939c899ee",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_body_that_is_not_what_was_claimed_is_422",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:ac7f9b3294fb3d8f9639f5ed603d69996542ae7746d5ff6946ee66c9331f76cf",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_content_type_that_is_not_ascii_is_a_400_naming_the_header_and_not_an_absent_one",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:385ed191bd0e3d4a56b69aac98c64cac2929fe77a9c33fcff5c755d88522862d",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_get_says_why_there_are_no_bytes",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:c2641cd359ca7c38495f7ba1a1d102521d87cf3f67091d91e60f34a31cd9123e",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_link_on_a_document_that_is_not_stored_is_409",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:af1e9016ec0b015ecdda1fc43eb8e19ca9dbcf8574341837ce22120137c9f4d1",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_media_type_can_come_from_the_content_type_of_the_request",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:146bb8420ca862a31caf618fefb9235e348ebda1a6b3c95fcd3ce7278533c686",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_path_that_is_no_route_and_a_method_that_is_not_taken_are_told",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:885044159cbfe3555a15a9a84c7ca0946cd5c6ede975919732eafb6dc5ac7f36",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_record_that_could_not_be_read_whole_says_so_and_passes_the_rest_on",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3c21a11d9038756cfdbe7b2db14abd711db0d99ee85b8cf273ca31803de8d7e3",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_request_that_is_not_valid_is_400",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a8520483507e8853094064525711d201574f0d6e904055846470df0082c56e6a",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::a_size_over_the_limit_is_413_before_the_body_is_read",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1d78e483b4861f4ccb1dfa56eefc68641bc0620898b1ec7f71ec39024314e767",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::bytes_longer_than_the_whole_budget_are_500_and_not_a_413",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:31c6e4ed3533bbf231a7438725996c5da935b15b5e93f84da0520afab9e94bdb",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::every_path_answers_its_success",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:cf4fcbaec624d6615836404dff2307aaccb34db26bad10860c03e0db338dba73",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::the_health_check_needs_no_token",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:4f1d681e4f8bc8f5a94bd3acc7a014e57f9c4c63619610c346258e85c8ee94e3",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/http.rs::twice_the_size_over_the_memory_budget_is_413",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:36465d401ea059b7e415bbc4ba01f3f6ba94fdb78ea25db10c616c2f15f7d081",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::a_get_of_bytes_has_the_media_type_of_the_add_it_carries_and_its_headers",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3627f30bd78247fdb32f2e20f255e79e852a15e366b7b3c3077dadd5fd9b0c34",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::a_place_that_is_unavailable_may_be_tried_again_and_one_that_refuses_may_not",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:4483ceaa16d67911a5cf3a8f49cbb26e7f62c1c495fed4bd9031b05d3e5904e8",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::every_error_of_a_link_a_remove_a_verify_a_record_and_a_list",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:06e94c54ebe6ab8a3d11845ef79f17daa0cdddb53ada24df6d55e624a4382c3f",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::every_error_of_an_add",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:14082e651d8d11c8bac482f390361beac28a4dc40adabde332fb05b56f987ff7",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::memory_and_time",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3cb937cae9d8fc6f9f9eba565cbc941a89c703482e0fa71dde2313f49fd095ff",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::what_a_get_found",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:3cee8273b8c71b2485d2461a33a73dfdaad056761e8090a237da161bbd3b8c19",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::what_the_place_said_never_reaches_the_client",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:7930d97f1d2aaa15fc5c783f68fa97676d079b95412ce8c7a779971e7ee9c2e8",
+      "link": "tests",
+      "name": "crates/docnook-server/tests/status.rs::what_the_request_got_wrong_or_may_not_do",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796291415813,
+  "expires": null,
+  "frame": [
+    {
+      "address": "abe8bf8703994924ceae1c72496e45163f1065c8",
+      "hash": "sha256:e1d4e53264b6c8a9bb44a84efaf1e069772338f4825aac19f2d7398912352060",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "14"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d14-7c14-9d14-5a8b2c4e7f14"
+    }
+  ],
+  "id": "01a23b4f-d0eb-76db-8be9-4e9f755c8ba6",
+  "kind": "decision",
+  "reason": "Read: the change adds the pages of summaries beside what these documents pin. The token still alone decides the space, the actor and the permission to delete; the client still checks what it receives; the pinned tests still show what their documents say, and the tables of 401, 400 and the errors of a place gained the cases of the new path.",
+  "revision": "f642da1351a576c00b9dbbc5eb6e485a8c18421d",
+  "seen": "sha256:0e0b9fae191ab70830fb680772f1f50fdfc130135ac09c6acb2c42f2db78e67a",
+  "seen_address": "e434868f9bf43fad32421fee448d1f71facded5f",
+  "subject": "01a2f3a0-1c79-7a79-8b79-c0de00000079",
+  "v": 1,
+  "verb": "approve"
+}

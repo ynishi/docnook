@@ -10,6 +10,18 @@ and this project adheres to
 
 ### Added
 
+- `GET /v1/summaries` of `docnook-server` and `Library::summaries`: a page of the
+  documents of a space in the order of their ids, each with its state, its
+  conflicts and whether its record is complete (a partial record carries its
+  unknown entries and unreadable items), and where the next page starts
+  (`PageSize`, `Start`, `Next`, `Page`; `SummariesDto`, `SummaryDto`, `NextDto`,
+  `SummariesQueryDto`, `api::parse::completeness`; `Client::summaries`). A page is
+  not a snapshot, and every page lists the whole space. `GET /v1/documents` and
+  `Library::list` are as they were.
+- `docnook list --ids`, which prints the ids as `list` did, and `docnook list
+  --json`, which prints one answer with every document.
+- V-93 and V-94 of the shelf: a page of summaries is rebuilt from the location, and
+  the summary of a partial record says so and keeps what could not be read.
 - A `Dockerfile` and a `.dockerignore` that build an image with `docnook-server`
   only, and `just image` to build it.
 - `docnook::model`: the glossary and the rules of the model, moved out of the
@@ -137,6 +149,13 @@ and this project adheres to
 
 ### Changed
 
+- `docnook list` prints a line for each document (id, state, size, media type and
+  file name, separated by tabs, with ` partial` and ` conflict` after the state
+  when they apply) and follows every page; it needs a server that has
+  `/v1/summaries`, and `--ids` works with an older one. With `--json` it prints
+  the summaries instead of the ids.
+- The result of the MCP tool `doc_list` is a page of summaries (`summaries` and
+  `next`) instead of `documents`, and it takes `after` and `limit`.
 - `docnook-server`: `status` decides the status, the sentence and whether to try
   again from `ErrorCodeDto` (an exhaustive `match`, with no list of codes of its
   own), and the query strings are read with the shapes of `docnook_core::api::query`;

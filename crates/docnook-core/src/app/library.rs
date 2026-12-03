@@ -4,6 +4,7 @@
 use bytes::Bytes;
 use thiserror::Error;
 
+use super::page::{Next, Page, PageSize, Start};
 use super::port::{Clock, Created, DigestError, Digester, Location, LocationError, Version};
 use crate::domain::{
     Absence, Actor, Addition, ByteSize, Content, DocumentId, Entry, EntryError, EntryKind,
@@ -512,6 +513,51 @@ impl<L: Location, C: Clock, D: Digester> Library<L, C, D> {
         documents.sort();
         documents.dedup();
         Ok(documents)
+    }
+
+    /// One page of the records of the documents of the location, in the order
+    /// of their ids: up to `size` documents, from `start`.
+    ///
+    /// The page says whether there is more ([`Page::next`]), and the next page
+    /// starts after the id it names. Nobody works that out from a count.
+    ///
+    /// The work is not bounded by the page. Every page lists the whole space
+    /// once ([`Library::list`], one call of [`Location::documents`]) and then
+    /// reads the records of up to `size` documents one after another, each by
+    /// the reads of [`Library::record`]. So the time of one page grows with the
+    /// size of the space and with the number of documents on the page times the
+    /// entries of each, and a walk through every page lists the whole space
+    /// once for each page.
+    ///
+    /// A walk is not a snapshot. A document added or removed between two pages
+    /// can appear in a later page or not, and an id is never in two pages,
+    /// because a page holds only the ids greater than its start.
+    ///
+    /// # Errors
+    ///
+    /// A [`LocationError`] when the location cannot list, or when the record of
+    /// any document of the page cannot be read. A page with a record missing is
+    /// not returned as a success.
+    pub async fn summaries(&self, start: &Start, size: PageSize) -> Result<Page, LocationError> {
+        let ids = self.list().await?;
+        let from = match start {
+            Start::First => 0,
+            Start::After(after) => ids.partition_point(|id| id <= after),
+        };
+        let rest = ids.get(from..).unwrap_or_default();
+        // A page size is at most `PageSize::MAX`, so the conversion cannot fail;
+        // when it does, the page is as long as the rest.
+        let wanted = usize::try_from(size.get()).unwrap_or(usize::MAX);
+        let taken = rest.get(..wanted).unwrap_or(rest);
+        let mut records = Vec::with_capacity(taken.len());
+        for id in taken {
+            records.push(self.record(id).await?);
+        }
+        let next = match (rest.len() > taken.len(), taken.last()) {
+            (true, Some(last)) => Next::After(last.clone()),
+            (true, None) | (false, _) => Next::End,
+        };
+        Ok(Page::new(records, next))
     }
 
     /// Attaches `uri` to a stored document, and returns the record after.

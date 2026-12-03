@@ -11,7 +11,7 @@
 //!                      ▼
 //!            Result<Grant, Refused>        Grant: the space's library, the actor, the permission
 //!                      │
-//!      Grant::add, get, record, list, link, unlink, verify          use cases that never delete
+//!      Grant::add, get, record, list, summaries, link, unlink, verify   use cases that never delete
 //!      Grant::may_delete ──> Result<DeleteGrant, Forbidden>
 //!      DeleteGrant::remove, verify_set_aside                        the use cases that delete
 //! ```
@@ -92,8 +92,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use docnook_core::app::{
-    AddError, Added, Fetched, GetError, LinkError, LocationError, RemoveError, Removed, Report,
-    SetAside, Upload, VerifyError,
+    AddError, Added, Fetched, GetError, LinkError, LocationError, Page, PageSize, RemoveError,
+    Removed, Report, SetAside, Start, Upload, VerifyError,
 };
 use docnook_core::domain::{
     Actor, DocumentId, FileName, Level, MediaType, Origin, Reason, Record, Uri, ValueError,
@@ -514,6 +514,16 @@ impl Grant {
     /// A [`LocationError`] when the place cannot list.
     pub async fn list(&self) -> Result<Vec<DocumentId>, LocationError> {
         self.library.library().list().await
+    }
+
+    /// `Library::summaries`: one page of the records of the space's documents.
+    ///
+    /// # Errors
+    ///
+    /// A [`LocationError`] when the place cannot list or the record of a document of the
+    /// page cannot be read.
+    pub async fn summaries(&self, start: &Start, size: PageSize) -> Result<Page, LocationError> {
+        self.library.library().summaries(start, size).await
     }
 
     /// `Library::link`, as the token's actor.

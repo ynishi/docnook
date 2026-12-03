@@ -430,6 +430,7 @@ async fn every_error_of_a_link_a_remove_a_verify_a_record_and_a_list() {
         .await;
         expect(Outcome::Record(Err(place_error(kind))), status, code).await;
         expect(Outcome::Listed(Err(place_error(kind))), status, code).await;
+        expect(Outcome::Summarized(Err(place_error(kind))), status, code).await;
     }
 }
 

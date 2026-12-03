@@ -1,0 +1,56 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:8744e96098a54aee68ca5edca9119151ba5c9e755c0c84e792ae36d19605aab5",
+      "link": "tests",
+      "name": "crates/docnook-core/tests/library.rs::a_page_lists_once_and_reads_at_most_its_size_of_records",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a4c66ffc180138b5db90b90b112ce58f0c9115054c48ae7e545c979065b6a031",
+      "link": "tests",
+      "name": "crates/docnook-core/tests/library.rs::pages_cut_the_listing_in_the_order_of_the_ids",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0dba31d92832add2d86d708d4a53cf5b0ddf2583e1c493a7ab8418d382ef6cf5",
+      "link": "tests",
+      "name": "crates/docnook-core/tests/library.rs::removed_documents_and_documents_with_only_entries_are_in_the_pages",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796291416428,
+  "expires": null,
+  "frame": [
+    {
+      "address": "3e89864071f85d068da2e5ea4253aac1a6305fac",
+      "hash": "sha256:7f98b037697f50438a5b05023cb9f75f524b3736bdc8933f27026e480f9986a9",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "8"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2276e-e6fc-756b-92b2-9306ca9dd2bf"
+    }
+  ],
+  "id": "01a23b4f-d2e7-74ca-af59-096082b0f18f",
+  "kind": "decision",
+  "reason": "Read: V-93 and V-94 against the tests they name and the docs of Library::summaries.",
+  "revision": "f642da1351a576c00b9dbbc5eb6e485a8c18421d",
+  "seen": "sha256:6abe56649d403311f9e7b82f83456dc428659b6422caa76b8b1ebd4b171bd3e5",
+  "seen_address": "16df2714b429506646c2c8419ab61d3140027579",
+  "subject": "01a23b4d-0a82-77c5-8f0a-d550f3ad9eea",
+  "v": 1,
+  "verb": "approve"
+}

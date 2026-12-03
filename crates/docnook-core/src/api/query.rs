@@ -1,5 +1,5 @@
 //! The query strings of the HTTP surface as shapes: the names of the parameters of an add, an
-//! unlink and a remove, written once, for the client that makes the query and the server that
+//! unlink, a remove and a list of summaries, written once, for the client that makes the query and the server that
 //! reads it.
 //!
 //! | path | parameters |
@@ -7,6 +7,7 @@
 //! | `POST /v1/documents/{id}` | `size` (required, whole bytes), `media_type`, `file_name`, `origin` |
 //! | `DELETE /v1/documents/{id}` | `reason` (required) |
 //! | `DELETE /v1/documents/{id}/links` | `uri` (required) |
+//! | `GET /v1/summaries` | `after` (an id), `limit` (whole number of documents) |
 //!
 //! `origin` is the name of a kind of origin ([`OriginKindDto`]; `by_hand` when it is not given):
 //! `fetched` takes `url` and `retrieved_at`, in milliseconds since the Unix epoch, and
@@ -52,6 +53,11 @@ pub const VERSION: &str = "version";
 pub const REASON: &str = "reason";
 /// `uri` of an unlink.
 pub const URI: &str = "uri";
+
+/// `after` of a list of summaries: the id to start after.
+pub const AFTER: &str = "after";
+/// `limit` of a list of summaries: the most documents of the page.
+pub const LIMIT: &str = "limit";
 
 /// A query string that does not say what a path takes. The sentence names the parameter and
 /// the rule, and never repeats the value.
@@ -292,6 +298,58 @@ impl UnlinkQueryDto {
     }
 }
 
+/// What the query of a list of summaries says.
+///
+/// `after` stays text: whether it is an id is decided where the value is made (the
+/// server's `http::query`). `limit` is a number here, and whether it is a size a page
+/// can have is decided there too.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SummariesQueryDto {
+    /// The id to start after; the first page when it is not given.
+    pub after: Option<String>,
+    /// The most documents of the page; the server's default when it is not given.
+    pub limit: Option<u32>,
+}
+
+impl SummariesQueryDto {
+    /// The parameters of the query, in the order they are written.
+    #[must_use]
+    pub fn pairs(&self) -> Vec<(&'static str, String)> {
+        let mut pairs = Vec::new();
+        if let Some(after) = &self.after {
+            pairs.push((AFTER, after.clone()));
+        }
+        if let Some(limit) = self.limit {
+            pairs.push((LIMIT, limit.to_string()));
+        }
+        pairs
+    }
+
+    /// Reads the query of a list of summaries from its decoded pairs.
+    ///
+    /// # Errors
+    ///
+    /// [`QueryFault`] for a parameter that is not taken, given twice or, for `limit`, not
+    /// a whole number.
+    pub fn from_pairs<K: AsRef<str>, V: Into<String>>(
+        pairs: impl IntoIterator<Item = (K, V)>,
+    ) -> Result<Self, QueryFault> {
+        let mut params = Params::read(pairs, &[AFTER, LIMIT])?;
+        let after = params.take(AFTER);
+        let limit = params
+            .take(LIMIT)
+            .map(|text| {
+                text.parse::<u32>().map_err(|_| QueryFault::Bad {
+                    name: LIMIT,
+                    why: "not a whole number of documents".to_owned(),
+                })
+            })
+            .transpose()?;
+        params.done()?;
+        Ok(Self { after, limit })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -447,5 +505,55 @@ mod tests {
             UnlinkQueryDto::from_pairs(pairs(&[("uri", "a"), ("reason", "b")])),
             Err(QueryFault::NotTaken)
         );
+    }
+
+    #[test]
+    fn the_query_of_summaries_is_read_back_as_it_was_written() {
+        for written in [
+            SummariesQueryDto::default(),
+            SummariesQueryDto {
+                after: Some("sha256:00".to_owned()),
+                limit: None,
+            },
+            SummariesQueryDto {
+                after: None,
+                limit: Some(7),
+            },
+            SummariesQueryDto {
+                after: Some("not an id, which is the server's to say".to_owned()),
+                limit: Some(0),
+            },
+        ] {
+            assert_eq!(
+                SummariesQueryDto::from_pairs(written.pairs()).expect("read"),
+                written
+            );
+        }
+        let both = SummariesQueryDto {
+            after: Some("a".to_owned()),
+            limit: Some(3),
+        };
+        let names: Vec<&str> = both.pairs().iter().map(|(name, _)| *name).collect();
+        assert_eq!(names, ["after", "limit"]);
+    }
+
+    #[test]
+    fn a_query_of_summaries_that_says_something_else_is_a_fault() {
+        let read = |list: &[(&str, &str)]| SummariesQueryDto::from_pairs(pairs(list));
+        assert_eq!(read(&[]), Ok(SummariesQueryDto::default()));
+        assert_eq!(
+            read(&[("limit", "1"), ("limit", "2")]),
+            Err(QueryFault::Repeated { name: "limit" })
+        );
+        assert_eq!(read(&[("size", "1")]), Err(QueryFault::NotTaken));
+        for text in ["many", "-1", "1.5", "4294967296", ""] {
+            assert!(
+                matches!(
+                    read(&[("limit", text)]),
+                    Err(QueryFault::Bad { name: "limit", .. })
+                ),
+                "{text:?}"
+            );
+        }
     }
 }

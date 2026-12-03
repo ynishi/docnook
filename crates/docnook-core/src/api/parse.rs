@@ -11,14 +11,14 @@ use base64::engine::general_purpose::STANDARD;
 use thiserror::Error;
 
 use super::dto::{
-    AdditionDto, EntryDto, EntryKindDto, LevelDto, LinkRequestDto, OriginDto, UnknownDto,
-    UnreadableDto, VerdictDto, VerifyRequestDto,
+    AdditionDto, CompletenessDto, EntryDto, EntryKindDto, LevelDto, LinkRequestDto, OriginDto,
+    UnknownDto, UnreadableDto, VerdictDto, VerifyRequestDto,
 };
 use crate::app::Verdict;
 use crate::domain::{
-    Actor, Addition, ByteSize, DocumentId, Entry, EntryError, EntryKind, FetchedUrl, FileName,
-    IdError, Level, MediaType, Origin, Reason, Sample, SampleError, Timestamp, Tool, UnknownKind,
-    Uri, ValueError,
+    Actor, Addition, ByteSize, Completeness, DocumentId, Entry, EntryError, EntryKind, FetchedUrl,
+    FileName, IdError, Level, MediaType, Origin, Reason, Sample, SampleError, Timestamp, Tool,
+    UnknownKind, Uri, ValueError,
 };
 
 /// A shape that does not make a domain value.
@@ -119,6 +119,17 @@ pub fn verdict(dto: VerdictDto) -> Verdict {
     match dto {
         VerdictDto::Clean => Verdict::Clean,
         VerdictDto::NeedsAttention => Verdict::NeedsAttention,
+    }
+}
+
+/// The completeness a shape stands for: the judgement the domain made of the record,
+/// given back as the domain's value. A client does not decide it again from the
+/// unknown entries and the unreadable items.
+#[must_use]
+pub fn completeness(dto: CompletenessDto) -> Completeness {
+    match dto {
+        CompletenessDto::Complete => Completeness::Complete,
+        CompletenessDto::Partial => Completeness::Partial,
     }
 }
 

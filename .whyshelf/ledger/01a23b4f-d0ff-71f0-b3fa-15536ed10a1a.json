@@ -1,0 +1,80 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:46af7191e70841872802ba8576e9fc06e45f6ae0de9e60c1c1b2cbe8c73da4e9",
+      "link": "rustdoc",
+      "name": "docnook",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:df825d6e11e588e6fd769846518c1f2b4fc9f318c421d21d6aa47b90a25d2579",
+      "link": "rustdoc",
+      "name": "docnook::client",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:6394578632e0002afae6a913fb8410be14b4e3f75c7a18ccc74d281bc8825b58",
+      "link": "rustdoc",
+      "name": "docnook::client::Client::get",
+      "space": "rust-item",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:a528be19b3fdc206fb4b55be6e0f77b636fd535e5d916ae7cac51c211ee9b5a5",
+      "link": "rustdoc",
+      "name": "docnook::client::Client::get_if",
+      "space": "rust-item",
+      "state": "present"
+    }
+  ],
+  "at": 1796291415813,
+  "expires": null,
+  "frame": [
+    {
+      "address": "4534fb8d5d39f9714d745f96fc7187d53a48df43",
+      "hash": "sha256:e0fb389155c7581a5e77804a6be1502e31f30a9fbe83a00383b59513d52d8af4",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "1"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-ace6-703d-80e9-e1a15ad1c485"
+    },
+    {
+      "address": "380fa68a8f0bbb2851d18dba19c297b7bb76f1a9",
+      "hash": "sha256:9f620436357f006e76bebe92e183931992a89d1310202cd5b777cfd3e9b8a2d7",
+      "key": {
+        "book": "requirement",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "REQ",
+          "tail": {
+            "kind": "number",
+            "value": "8"
+          }
+        }
+      },
+      "link": "meets",
+      "target": "01a2276e-be28-7a28-a1d4-8c3e5f6a7b08"
+    }
+  ],
+  "id": "01a23b4f-d0ff-71f0-b3fa-15536ed10a1a",
+  "kind": "decision",
+  "reason": "Read: the change adds the pages of summaries beside what these documents pin. The token still alone decides the space, the actor and the permission to delete; the client still checks what it receives; the pinned tests still show what their documents say, and the tables of 401, 400 and the errors of a place gained the cases of the new path.",
+  "revision": "f642da1351a576c00b9dbbc5eb6e485a8c18421d",
+  "seen": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+  "seen_address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+  "subject": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15",
+  "v": 1,
+  "verb": "approve"
+}

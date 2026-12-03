@@ -301,6 +301,16 @@ async fn list(Authed(grant): Authed) -> Reply {
     status::respond(Outcome::Listed(grant.list().await))
 }
 
+async fn summaries(Authed(grant): Authed, RawQuery(raw): RawQuery) -> Reply {
+    let wanted = match query::summaries(raw.as_deref()) {
+        Ok(wanted) => wanted,
+        Err(error) => return invalid(error.to_string()),
+    };
+    status::respond(Outcome::Summarized(
+        grant.summaries(&wanted.start, wanted.size).await,
+    ))
+}
+
 async fn link(
     Authed(grant): Authed,
     DocId(id): DocId,
@@ -380,6 +390,7 @@ pub fn router(state: AppState, request_timeout: Duration, verify_timeout: Durati
     let requests = Router::new()
         .route("/healthz", get(healthz))
         .route("/v1/documents", get(list))
+        .route("/v1/summaries", get(summaries))
         .route(
             "/v1/documents/{id}",
             post(add).get(get_document).delete(remove),

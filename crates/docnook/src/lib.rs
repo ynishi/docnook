@@ -103,7 +103,7 @@
 //!
 //! - The words and the rules of the model: [`model`].
 //! - The types of the model: [`domain`].
-//! - The use cases (add, get, record, list, link, unlink, remove, verify) and the ports
+//! - The use cases (add, get, record, list, summaries, link, unlink, remove, verify) and the ports
 //!   they need (`Location`, `Clock`, `Digester`): [`app`].
 //! - The adapters behind those ports: [`infra`] for the ones that need nothing
 //!   from outside, and the crate `docnook-store` for the places that are
@@ -164,7 +164,8 @@
 //! docnook add paper.pdf --media-type application/pdf fetched \
 //!         --url https://example.org/paper.pdf --retrieved-at 1700000000000
 //! docnook get sha256:<64 hex digits> -o paper-copy.pdf       # a file that is there is not replaced
-//! docnook list
+//! docnook list                          # a line each: id, state, size, media type, file name
+//! docnook list --ids                    # the ids alone, a line each
 //! docnook record sha256:<64 hex digits>
 //! docnook link sha256:<64 hex digits> https://example.org/related
 //! docnook verify content                # a verify that finds something needs attention
@@ -186,6 +187,22 @@
 //!   refuses: the parser does not say whether `--json` was given, so it is looked for in the
 //!   arguments as typed, as exactly that token before the first `--`. `--help` and `--version`
 //!   stay text. A command never prints the token.
+//! - **What `list` prints.** A line for each document, with five columns separated by tabs: its
+//!   id, its state (`stored`, `removed`, `set aside` or `absent`, and after it ` partial` when its
+//!   record could not be read in full and ` conflict` when facts in it disagree, such as adds that
+//!   state different sizes), its size, its media type and its file name, with `-` for what the
+//!   record has none of (a removed or set-aside document shows the add it had, when the record has
+//!   one). What a partial record could not read is not in the line: `--json` has it, and so does
+//!   `docnook record`. The lines are for a person to read; a script reads `--json`, which is one
+//!   answer with every document in it (the shape `GET /v1/summaries` answers with, its pages put
+//!   together, with `next` the end that was reached), or `--ids`, which is the ids as `list` printed
+//!   them before and, with `--json`, the shape of `GET /v1/documents`. `list` asks for the most
+//!   documents a page holds and follows each page's `next` to the end. The list is not a snapshot:
+//!   a document added or removed while it is read may or may not be in it. Every page makes the
+//!   server list the whole space and read the records of the documents on the page, one after
+//!   another, so a long space takes as long as its size and the entries of its documents. A server
+//!   from before the summaries has no `/v1/summaries`: `list` then ends with the failure for a
+//!   path the server does not have (a 404), and `--ids` still works there.
 //! - **What is not guessed.** The media type of an add is `--media-type`, and without it a file is
 //!   `application/octet-stream`: the type is not taken from the name or from the content. A media
 //!   type has no parameters. The file name that is recorded is the last element of the path, unless
@@ -215,6 +232,15 @@
 //!   relative to the root and has no `..`. No symbolic link is followed, wherever it points. A file
 //!   that is read is a regular file with one link and is not the token's file. A file that is written
 //!   is made where there is none, and nothing is replaced.
+//! - **`doc_list`.** It returns one page, as the structured shape `GET /v1/summaries` answers
+//!   with: for each document its state (with the add that says its size, media type and file
+//!   name), whether its record is complete or partial (a partial one carries what it could not
+//!   read), and the facts that disagree. `limit` is the most documents of the page (the description of the tool says the range, and
+//!   the number when it is not given, which is small because the result goes into the context
+//!   of a model), and `after`
+//!   is the id to start after: the `document` of the result's `next`, which is `end` on the last
+//!   page. It is not a snapshot, and each page makes the server list the whole space, so a
+//!   caller that reads every page costs the server that for each of them.
 //! - **`--read-only`.** Only the tools whose annotation says they are read only are offered; the
 //!   others are not there at all. The annotation is the one source of that, so a tool that is added
 //!   is offered only if it says so. The hints each tool gives are hints to the client; this is what
@@ -284,6 +310,14 @@
 //!   unreadable to the earlier.
 //!
 //! # Limitations
+//!
+//! A list of the documents with their names and sizes (`docnook list`, `doc_list`, `GET
+//! /v1/summaries`) is not a snapshot: pages are cut by the ids, so an id is never in two pages, and
+//! a document added or removed between two pages may or may not be in a later one. Each page lists
+//! the whole space and reads the records of its documents one after another, so its time grows
+//! with the size of the space and with the number of entries of the documents on it, and reading
+//! every page repeats the listing of the space once for each page. `docnook list` of a server
+//! from before the summaries ends as a path that is not there; `--ids` works there.
 //!
 //! Entries are appended with no coordination between writers, and these limits
 //! follow from that.

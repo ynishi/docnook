@@ -19,7 +19,7 @@
 //! | `doc_get` | the text of a document, or what it is when it is not returned |
 //! | `doc_save` | writes a document to a new file in the root |
 //! | `doc_record` | what is known of a document besides its bytes |
-//! | `doc_list` | the ids of the documents |
+//! | `doc_list` | one page of the documents, each with its state, size, media type, file name, completeness and conflicts; `after` and `limit` choose the page |
 //! | `doc_link`, `doc_unlink` | attaches or takes off a link |
 //! | `doc_remove` | removes a document (the token must be one that may delete) |
 //! | `doc_verify` | checks the space and says whether anything needs attention |
@@ -65,6 +65,7 @@ use std::borrow::Cow;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use docnook::app::{PageSize, PageSizeError};
 use docnook::client::{Body, Client, Limit, Retrieved, Upload, classify};
 use rmcp::handler::server::tool::ToolRouter;
 use rmcp::handler::server::wrapper::{Json, Parameters};
@@ -76,8 +77,8 @@ use serde::Serialize;
 
 use failure::ToolError;
 use params::{
-    AddParams, CONTENT_LIMIT, IdParams, InputError, LevelParams, LinkParams, RemoveParams,
-    SaveParams, Source,
+    AddParams, CONTENT_LIMIT, IdParams, InputError, LevelParams, LinkParams, ListParams,
+    RemoveParams, SaveParams, Source,
 };
 use root::{Root, RootError};
 
@@ -85,6 +86,13 @@ use root::{Root, RootError};
 const TEXT_LIMIT: u64 = 256 * 1024;
 /// The most bytes of a file `doc_add` reads: what the server takes by default.
 const FILE_LIMIT: u64 = 256 * 1024 * 1024;
+/// The documents of a page of `doc_list` when `limit` is not given. It is smaller than the
+/// default of the server because the page is returned into the context of a model, where each
+/// document costs what its line costs. A number out of range does not compile.
+const PAGE: PageSize = match PageSize::new(50) {
+    Ok(size) => size,
+    Err(PageSizeError::OutOfRange { .. }) => panic!("the default page of doc_list is out of range"),
+};
 
 /// The tools of one server, over one client and one root.
 #[derive(Clone, Debug)]
@@ -344,7 +352,7 @@ impl Docnook {
     }
 
     #[tool(
-        description = "The ids of the documents of the space, in order.",
+        description = "One page of the documents of the space, in the order of their ids, each with its state (stored, removed, set aside or absent), its size, media type and file name when the record has them, whether its record is complete or partial, and any facts that disagree. At most `limit` documents (50 when it is not given, 200 at most). The result's `next` is `end` or `after` with a `document`: pass that id as `after` to get the next page. The list is not a snapshot: a document added or removed between two pages may or may not appear.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -352,8 +360,13 @@ impl Docnook {
             open_world_hint = false
         )
     )]
-    async fn doc_list(&self) -> Result<CallToolResult, ToolError> {
-        done(&self.client.list().await?)
+    async fn doc_list(
+        &self,
+        Parameters(params): Parameters<ListParams>,
+    ) -> Result<CallToolResult, ToolError> {
+        let start = params::start(params.after.as_deref())?;
+        let size = params::page_size(params.limit, PAGE)?;
+        done(&self.client.summaries(&start, size).await?)
     }
 
     #[tool(
@@ -497,8 +510,8 @@ mod tests {
     use rmcp::model::CallToolResponse;
 
     use super::params::{
-        AddParams, ContentSource, IdParams, LevelParam, LevelParams, LinkParams, OriginParam,
-        PathSource, RemoveParams, SaveParams, Source,
+        AddParams, ContentSource, IdParams, LevelParam, LevelParams, LinkParams, ListParams,
+        OriginParam, PathSource, RemoveParams, SaveParams, Source,
     };
     use super::root::Refused;
     use super::support::{ALICE, READER, TestServer, token_file};
@@ -717,8 +730,169 @@ mod tests {
             .await
             .expect("a record");
         assert_eq!(structured(&record)["document"], id);
-        let list = fixture.tools.doc_list().await.expect("a list");
-        assert_eq!(structured(&list)["documents"][0], id);
+        let list = fixture.list(None, None).await.expect("a list");
+        assert_eq!(structured(&list)["summaries"][0]["document"], id);
+    }
+
+    /// A list as the tool is called with `after` and `limit`.
+    impl Fixture {
+        async fn list(
+            &self,
+            after: Option<&str>,
+            limit: Option<u32>,
+        ) -> Result<CallToolResult, ToolError> {
+            self.tools
+                .doc_list(Parameters(ListParams {
+                    after: after.map(str::to_owned),
+                    limit,
+                }))
+                .await
+        }
+    }
+
+    #[tokio::test]
+    async fn a_list_is_a_page_that_says_what_follows() {
+        let fixture = Fixture::new(ALICE, false).await;
+        let mut ids = Vec::new();
+        for text in ["one", "two", "three"] {
+            ids.push(fixture.add_text(text).await);
+        }
+        ids.sort();
+
+        let first = fixture.list(None, Some(2)).await.expect("a page");
+        let shape = structured(&first);
+        let listed: Vec<&str> = shape["summaries"]
+            .as_array()
+            .expect("summaries")
+            .iter()
+            .map(|summary| summary["document"].as_str().expect("an id"))
+            .collect();
+        assert_eq!(listed, [ids[0].as_str(), ids[1].as_str()]);
+        assert_eq!(
+            shape["next"],
+            serde_json::json!({"kind": "after", "document": ids[1]})
+        );
+        assert_eq!(shape["summaries"][0]["content"]["kind"], "stored");
+        assert_eq!(shape["summaries"][0]["completeness"], "complete");
+
+        let rest = fixture.list(Some(&ids[1]), Some(2)).await.expect("a page");
+        let shape = structured(&rest);
+        assert_eq!(shape["summaries"].as_array().map(Vec::len), Some(1));
+        assert_eq!(shape["summaries"][0]["document"], ids[2]);
+        assert_eq!(shape["next"], serde_json::json!({"kind": "end"}));
+
+        // With no limit, the default page is used, and all three are in it.
+        let all = fixture.list(None, None).await.expect("a page");
+        assert_eq!(
+            structured(&all)["summaries"].as_array().map(Vec::len),
+            Some(3)
+        );
+        assert_eq!(structured(&all)["next"], serde_json::json!({"kind": "end"}));
+    }
+
+    #[tokio::test]
+    async fn a_list_that_asks_for_a_page_that_cannot_be_is_an_input_error() {
+        let fixture = Fixture::new(ALICE, false).await;
+        for limit in [0, 201] {
+            assert!(
+                matches!(
+                    fixture.list(None, Some(limit)).await,
+                    Err(ToolError::Input(InputError::Limit(_)))
+                ),
+                "{limit}"
+            );
+        }
+        assert!(
+            fixture.list(None, Some(200)).await.is_ok(),
+            "the most is taken"
+        );
+        assert!(matches!(
+            fixture.list(Some("sha256:short"), None).await,
+            Err(ToolError::Input(InputError::Id(_)))
+        ));
+        assert_eq!(PAGE.get(), 50);
+    }
+
+    #[test]
+    fn doc_list_says_it_is_read_only_and_describes_how_to_go_on() {
+        let listed = Docnook::tool_router().list_all();
+        let tool = listed
+            .iter()
+            .find(|tool| tool.name == "doc_list")
+            .expect("doc_list");
+        let hints = tool.annotations.as_ref().expect("annotations");
+        assert_eq!(hints.read_only_hint, Some(true));
+        assert_eq!(hints.destructive_hint, Some(false));
+        assert_eq!(hints.idempotent_hint, Some(true));
+        assert_eq!(hints.open_world_hint, Some(false));
+        let description = tool.description.as_deref().expect("a description");
+        assert!(description.contains("after"), "{description}");
+        assert!(description.contains("next"), "{description}");
+        // The description is the one text that spells the numbers, and it spells the constants.
+        let sizes = format!(
+            "({} when it is not given, {} at most)",
+            PAGE.get(),
+            PageSize::MAX.get()
+        );
+        assert!(description.contains(&sizes), "{description}");
+    }
+
+    #[tokio::test]
+    async fn a_list_returns_a_partial_row_as_the_server_gave_it() {
+        use docnook::api::{
+            CompletenessDto, ContentDto, NextDto, SummariesDto, SummaryDto, UnknownDto,
+            UnreadableDto, WhyDto,
+        };
+
+        let id = format!("sha256:{}", "7".repeat(64));
+        let page = SummariesDto {
+            summaries: vec![SummaryDto {
+                document: id,
+                content: ContentDto::Absent,
+                conflicts: Vec::new(),
+                completeness: CompletenessDto::Partial,
+                last_at: Some(5),
+                unknown: vec![UnknownDto {
+                    at: 5,
+                    actor: "someone".to_owned(),
+                    kind: "future".to_owned(),
+                    payload: "AP8=".to_owned(),
+                }],
+                unreadable: vec![UnreadableDto {
+                    raw: "anVuaw==".to_owned(),
+                    why: WhyDto::Undecodable,
+                }],
+            }],
+            next: NextDto::End,
+        };
+        let body = serde_json::to_vec(&page).expect("serialises");
+        let canned = super::support::Canned::with(vec![super::support::answer(
+            "200 OK",
+            &[
+                ("Content-Type", "application/json"),
+                ("Content-Length", &body.len().to_string()),
+            ],
+            &body,
+        )])
+        .await;
+        let directory = tempfile::tempdir().expect("a directory");
+        let root = Root::open(directory.path(), &[]).await.expect("a root");
+        let tools = Docnook::new(canned.client(), root, true);
+        let listed = tools
+            .doc_list(Parameters(ListParams {
+                after: None,
+                limit: None,
+            }))
+            .await
+            .expect("a page");
+        assert_eq!(
+            *structured(&listed),
+            serde_json::to_value(&page).expect("a value")
+        );
+        assert_eq!(
+            structured(&listed)["summaries"][0]["completeness"],
+            "partial"
+        );
     }
 
     fn id_of(text: &str) -> Parameters<IdParams> {
@@ -877,9 +1051,9 @@ mod tests {
             "outside the root"
         );
         // Nothing of the files that were refused was added.
-        let list = fixture.tools.doc_list().await.expect("a list");
+        let list = fixture.list(None, None).await.expect("a list");
         assert!(
-            structured(&list)["documents"]
+            structured(&list)["summaries"]
                 .as_array()
                 .expect("a list")
                 .len()

@@ -440,3 +440,102 @@ fn a_shape_that_breaks_a_rule_is_refused_by_the_rule() {
         Err(ParseError::Base64 { what: "raw" })
     ));
 }
+
+fn complete_record() -> Record {
+    Record::fold(
+        id(1),
+        [Decoded::Entry(entry(
+            1,
+            1,
+            "a",
+            EntryKind::Added(addition(5)),
+        ))],
+    )
+}
+
+#[test]
+fn parse_completeness_is_the_inverse_of_the_mapping_of_the_domain() {
+    for record in [complete_record(), partial_record()] {
+        let shape = from_domain::summary(&record).completeness;
+        assert_eq!(parse::completeness(shape), record.completeness());
+        assert_eq!(shape, from_domain::record(&record).completeness);
+    }
+    assert_eq!(
+        parse::completeness(CompletenessDto::Complete),
+        Completeness::Complete
+    );
+    assert_eq!(
+        parse::completeness(CompletenessDto::Partial),
+        Completeness::Partial
+    );
+}
+
+#[test]
+fn a_summary_has_the_fields_of_the_record_it_is_made_from() {
+    let record = partial_record();
+    let full = from_domain::record(&record);
+    let summary = from_domain::summary(&record);
+    assert_eq!(summary.document, full.document);
+    assert_eq!(summary.content, full.content);
+    assert_eq!(summary.conflicts, full.conflicts);
+    assert!(!summary.conflicts.is_empty());
+    assert_eq!(summary.completeness, CompletenessDto::Partial);
+    assert_eq!(summary.last_at, full.last_at);
+    assert_eq!(summary.unknown, full.unknown);
+    assert!(!summary.unknown.is_empty());
+    assert_eq!(summary.unreadable, full.unreadable);
+    assert!(!summary.unreadable.is_empty());
+
+    let complete = from_domain::summary(&complete_record());
+    assert_eq!(complete.completeness, CompletenessDto::Complete);
+    assert!(complete.unknown.is_empty() && complete.unreadable.is_empty());
+    assert!(matches!(complete.content, ContentDto::Stored(_)));
+}
+
+#[test]
+fn the_json_of_a_page_names_its_fields_and_tags_what_comes_next() {
+    let summary = from_domain::summary(&complete_record());
+    let value = serde_json::to_value(&summary).expect("serialises");
+    let mut names: Vec<&str> = value
+        .as_object()
+        .expect("an object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "completeness",
+            "conflicts",
+            "content",
+            "document",
+            "last_at",
+            "unknown",
+            "unreadable"
+        ]
+    );
+    assert_eq!(value["completeness"], "complete");
+    assert_eq!(value["content"]["kind"], "stored");
+
+    let end = serde_json::to_value(NextDto::End).expect("serialises");
+    assert_eq!(end, serde_json::json!({"kind": "end"}));
+    let after = serde_json::to_value(NextDto::After {
+        document: id(3).to_string(),
+    })
+    .expect("serialises");
+    assert_eq!(
+        after,
+        serde_json::json!({"kind": "after", "document": id(3).to_string()})
+    );
+
+    let page = SummariesDto {
+        summaries: vec![summary],
+        next: NextDto::After {
+            document: id(3).to_string(),
+        },
+    };
+    let (text, back) = through_json(&page);
+    assert_eq!(back, page);
+    assert!(text.starts_with("{\"summaries\":["));
+}
