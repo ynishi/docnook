@@ -7,10 +7,14 @@ mod support;
 
 use std::time::Duration;
 
-use docnook::api::{BytesWriteDto, ContentDto, ErrorCodeDto, FetchedDto, VerdictDto, parse};
+use docnook::api::{
+    BytesWriteDto, CompletenessDto, ContentDto, ErrorCodeDto, FetchedDto, NextDto, VerdictDto,
+    parse,
+};
+use docnook::app::{PageSize, Start};
 use docnook::client::{
     Body, Client, ConflictKind, Failure, Limit, Meta, Retrieved, ServerUrl, Token, Upload,
-    classify, is_text_media,
+    classify, is_text_media, named_document,
 };
 use docnook::domain::{DocumentId, Level, MediaType, Reason, Uri};
 use support::{ALICE, BOB, Canned, READER, TestServer, answer, bytes_answer};
@@ -497,4 +501,163 @@ async fn a_get_that_is_not_wanted_still_tells_why_the_document_is_not_there() {
         client.get_if(&text_id, limit).await,
         Ok(Retrieved::Bytes(document)) if document.bytes == b"tiny"
     ));
+}
+
+#[tokio::test]
+async fn the_pages_of_summaries_follow_each_other_to_the_end() {
+    let server = TestServer::start().await;
+    let client = server.client(ALICE);
+    let mut ids: Vec<String> = Vec::new();
+    for text in ["one", "two", "three", "four", "five"] {
+        let upload = text_upload(text).await;
+        ids.push(upload.id().to_string());
+        client.add(upload).await.expect("added");
+    }
+    ids.sort();
+
+    let mut start = Start::First;
+    let mut seen: Vec<String> = Vec::new();
+    let mut pages = 0;
+    loop {
+        let page = client
+            .summaries(&start, PageSize::new(2).expect("in range"))
+            .await
+            .expect("a page");
+        pages += 1;
+        assert!(page.summaries.len() <= 2);
+        for summary in &page.summaries {
+            assert!(matches!(summary.content, ContentDto::Stored(_)));
+            assert_eq!(summary.completeness, CompletenessDto::Complete);
+        }
+        seen.extend(page.summaries.into_iter().map(|summary| summary.document));
+        match page.next {
+            NextDto::End => break,
+            NextDto::After { document } => {
+                start = Start::After(named_document(&document).expect("an id"));
+            }
+        }
+    }
+    assert_eq!(pages, 3);
+    assert_eq!(seen, ids);
+
+    // Another space has none of them, and one page that ends.
+    let other = server
+        .client(BOB)
+        .summaries(&Start::First, PageSize::DEFAULT)
+        .await
+        .expect("a page");
+    assert!(other.summaries.is_empty());
+    assert_eq!(other.next, NextDto::End);
+}
+
+#[tokio::test]
+async fn a_page_is_asked_for_by_after_and_limit() {
+    let page = serde_json::to_vec(&serde_json::json!({
+        "summaries": [],
+        "next": { "kind": "end" }
+    }))
+    .expect("serialises");
+    let ok = |body: &[u8]| {
+        answer(
+            "200 OK",
+            &[
+                ("Content-Type", "application/json"),
+                ("Content-Length", &body.len().to_string()),
+            ],
+            body,
+        )
+    };
+    let mut first = Canned::with(vec![ok(&page)]).await;
+    first
+        .client()
+        .summaries(&Start::First, PageSize::MAX)
+        .await
+        .expect("a page");
+    let head = first.next_head().await.expect("asked");
+    assert!(head.starts_with("GET /v1/summaries?limit=200 "), "{head}");
+
+    let after = DocumentId::digest(b"after this one");
+    let mut second = Canned::with(vec![ok(&page)]).await;
+    second
+        .client()
+        .summaries(
+            &Start::After(after.clone()),
+            PageSize::new(7).expect("in range"),
+        )
+        .await
+        .expect("a page");
+    let head = second.next_head().await.expect("asked");
+    assert!(
+        head.starts_with(&format!(
+            "GET /v1/summaries?after={}&limit=7 ",
+            after.to_string().replace(':', "%3A")
+        )),
+        "{head}"
+    );
+}
+
+#[tokio::test]
+async fn a_next_that_is_not_an_id_is_an_answer_that_cannot_be_read() {
+    assert!(matches!(
+        named_document("sha256:short"),
+        Err(Failure::Decode(_))
+    ));
+    assert!(matches!(named_document(""), Err(Failure::Decode(_))));
+    let id = DocumentId::digest(b"a document");
+    assert_eq!(named_document(&id.to_string()).expect("an id"), id);
+}
+
+#[tokio::test]
+async fn a_server_without_the_summaries_says_so_in_words_a_person_can_follow() {
+    let error = serde_json::to_vec(&serde_json::json!({
+        "code": "not_found",
+        "message": "no such path"
+    }))
+    .expect("serialises");
+    let json_404 = answer(
+        "404 Not Found",
+        &[
+            ("Content-Type", "application/json"),
+            ("Content-Length", &error.len().to_string()),
+        ],
+        &error,
+    );
+    let failure = Canned::with(vec![json_404])
+        .await
+        .client()
+        .summaries(&Start::First, PageSize::DEFAULT)
+        .await
+        .expect_err("no such route");
+    assert!(
+        matches!(
+            failure,
+            Failure::NoRoute {
+                code: ErrorCodeDto::NotFound
+            }
+        ),
+        "{failure:?}"
+    );
+    assert!(
+        failure.to_string().contains("no such path")
+            && failure.to_string().contains("version of the server"),
+        "{failure}"
+    );
+
+    // A 404 that is not the server's, such as a proxy's page, is told by its status.
+    let page = answer(
+        "404 Not Found",
+        &[("Content-Type", "text/html"), ("Content-Length", "9")],
+        b"not found",
+    );
+    let failure = Canned::with(vec![page])
+        .await
+        .client()
+        .summaries(&Start::First, PageSize::DEFAULT)
+        .await
+        .expect_err("no such route");
+    assert!(
+        matches!(failure, Failure::Unknown { status: 404, .. }),
+        "{failure:?}"
+    );
+    assert!(failure.to_string().contains("404"), "{failure}");
 }

@@ -1,0 +1,112 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:8566f072bff40f2ed34db63907b2825e52ac4c74e4c8b60dc1ec5a08fb1c11d8",
+      "link": "tests",
+      "name": "crates/docnook/src/cli.rs::tests::the_token_is_not_an_argument",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0ac0aa179b339456a9a2230e5002323cb79cb2a241cb94fc2d1f75b7e1c78aa5",
+      "link": "tests",
+      "name": "crates/docnook/src/client/server_url.rs::tests::a_refusal_does_not_repeat_the_text",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:6381812644b947c1432e76da46b97030a8af1b303c4f17c60f0ef2153ea00d37",
+      "link": "tests",
+      "name": "crates/docnook/src/client/server_url.rs::tests::what_an_address_may_be",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:654e9a0b58b164361bd3a086f84e6f0f33b1dbd22bbab6b2aa9863dc033e805b",
+      "link": "tests",
+      "name": "crates/docnook/src/client/token.rs::tests::a_token_is_visible_ascii_without_blanks_inside",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:f28ef27ad4e4f6b3e13a9a27f80caf62c86582df0eb0cedd2546d53a5f2838b9",
+      "link": "tests",
+      "name": "crates/docnook/src/client/token.rs::tests::a_token_never_shows_its_text",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:11915a0f4c5ca3cb323fbc6b1b28a42881306514be888c1a005355cab7a8f22b",
+      "link": "tests",
+      "name": "crates/docnook/src/client/token.rs::tests::no_error_says_the_token",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:8175235db4b9e043421d277acf84c7532feb9a84ba7d904d063c8fea7951dfb3",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp/failure.rs::tests::what_the_file_system_said_is_not_repeated",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:4127b5ae8aebdd6790af9860922e542eeac04d5d40916f635344b2334bc2cdb9",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::a_redirect_is_not_followed",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:10df758b973468405565f0cd2d677923d44ca0737bfa75efb26f308ae3aa9892",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::no_connection_is_a_connect_failure_and_nothing_shows_the_token",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:f4f6c75c1e9fb0a02ae74ca89c309905c62c63930dcc435b20f439a955d6ff9d",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::a_token_file_that_others_can_read_is_refused",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:ed482748712a300538ada8f0b8a40738ab31d1d306519203a20b3719012a3ccf",
+      "link": "tests",
+      "name": "crates/docnook/tests/command.rs::the_token_is_never_printed_and_is_never_an_argument",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796291415813,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a23b4f-d13a-77a8-ac44-029ee25d31ec",
+  "kind": "decision",
+  "reason": "Read: the change adds the pages of summaries beside what these documents pin. The token still alone decides the space, the actor and the permission to delete; the client still checks what it receives; the pinned tests still show what their documents say, and the tables of 401, 400 and the errors of a place gained the cases of the new path.",
+  "revision": "f642da1351a576c00b9dbbc5eb6e485a8c18421d",
+  "seen": "sha256:6bd3c40f2d3b47ebc4ab794baadc317c5d7a0ac40df46765ddeedeb686b86338",
+  "seen_address": "0271b21d83dd61f118fb780865e51f1aeec395d5",
+  "subject": "01a2f3a0-1c91-7a91-8b91-c0de00000091",
+  "v": 1,
+  "verb": "approve"
+}

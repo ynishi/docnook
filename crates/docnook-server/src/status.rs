@@ -79,7 +79,7 @@ use axum::response::{IntoResponse, Response};
 use docnook_core::api::{ErrorCodeDto, FetchedDto, from_domain};
 use docnook_core::app::{
     AddError, Added, BytesWrite, Fetched, GetError, LinkError, LocationError, LocationErrorKind,
-    RemoveError, Removed, Report, VerifyError,
+    Page, RemoveError, Removed, Report, VerifyError,
 };
 use docnook_core::domain::{Addition, Content, DocumentId, EntryError, Record, Recorded};
 use serde::Serialize;
@@ -153,6 +153,8 @@ pub enum Outcome {
     Record(Result<Record, LocationError>),
     /// The documents of a space.
     Listed(Result<Vec<DocumentId>, LocationError>),
+    /// One page of the documents of a space, each with its summary.
+    Summarized(Result<Page, LocationError>),
     /// What a link or an unlink did.
     Linked(Result<Record, LinkError>),
     /// What a remove did.
@@ -460,6 +462,8 @@ pub fn respond(outcome: Outcome) -> Reply {
         Outcome::Record(Err(error)) => location(&error),
         Outcome::Listed(Ok(documents)) => json(StatusCode::OK, &from_domain::list(&documents)),
         Outcome::Listed(Err(error)) => location(&error),
+        Outcome::Summarized(Ok(page)) => json(StatusCode::OK, &from_domain::summaries(&page)),
+        Outcome::Summarized(Err(error)) => location(&error),
         Outcome::Linked(result) => linked(result),
         Outcome::Removed(result) => removed(result),
         Outcome::Verified(Ok(report)) => json(StatusCode::OK, &from_domain::report(&report)),

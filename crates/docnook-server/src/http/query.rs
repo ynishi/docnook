@@ -3,7 +3,7 @@
 //! What a query string means is a matter of the URL, so it is read here: the text is
 //! percent-decoded, and the names the path takes, which parameters it needs and what the
 //! number and the kind of origin are, are the shapes of `docnook_core::api::query`
-//! (`AddQueryDto`, `RemoveQueryDto`, `UnlinkQueryDto`), which the client makes the query
+//! (`AddQueryDto`, `RemoveQueryDto`, `UnlinkQueryDto`, `SummariesQueryDto`), which the client makes the query
 //! from, so the names are written once. What this module adds is that each value is given to
 //! the constructor of the value it stands for (`MediaType::new`, `Uri::new`, and the
 //! others), so that what comes out meets the rules of its type.
@@ -13,6 +13,7 @@
 //! | `POST /v1/documents/{id}` | `size` (required, whole bytes), `media_type` (else the `Content-Type` of the request), `file_name`, `origin` |
 //! | `DELETE /v1/documents/{id}` | `reason` (required) |
 //! | `DELETE /v1/documents/{id}/links` | `uri` (required) |
+//! | `GET /v1/summaries` | `after` (an id; else the first page), `limit` (from 1 to `PageSize::MAX`; else `PageSize::DEFAULT`) |
 //!
 //! `origin` is the name of a kind of origin, as `docnook_core::api::OriginKindDto`
 //! names them (the default is the first, `by_hand`): `fetched` takes `url`, and
@@ -25,10 +26,11 @@
 //!
 //! A [`QueryError`] names the parameter and the rule; it never repeats the value.
 
-use docnook_core::api::query::{FILE_NAME, FROM, MEDIA_TYPE, REASON, TOOL, URI, URL};
+use docnook_core::api::query::{AFTER, FILE_NAME, FROM, LIMIT, MEDIA_TYPE, REASON, TOOL, URI, URL};
 use docnook_core::api::{
-    AddQueryDto, OriginDto, QueryFault, RemoveQueryDto, UnlinkQueryDto, parse,
+    AddQueryDto, OriginDto, QueryFault, RemoveQueryDto, SummariesQueryDto, UnlinkQueryDto, parse,
 };
+use docnook_core::app::{PageSize, Start};
 use docnook_core::domain::{
     ByteSize, DocumentId, FetchedUrl, FileName, MediaType, Origin, Reason, Timestamp, Tool, Uri,
 };
@@ -120,6 +122,43 @@ fn document_id(name: &'static str, text: &str) -> Result<DocumentId, QueryError>
 pub fn remove(raw: Option<&str>) -> Result<Reason, QueryError> {
     let shape = RemoveQueryDto::from_pairs(decoded(raw))?;
     Reason::new(&shape.reason).map_err(|why| bad(REASON, &why))
+}
+
+/// What the query of a list of summaries says: where the page starts and how many
+/// documents it holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SummariesQuery {
+    /// The first page when `after` is not given, else after the id it names.
+    pub start: Start,
+    /// `limit`, or the default page size when it is not given.
+    pub size: PageSize,
+}
+
+/// Reads the query of a list of summaries: `after`, an id, and `limit`, a number of
+/// documents from 1 to [`PageSize::MAX`]. Both are optional.
+///
+/// # Errors
+///
+/// [`QueryError`] for a parameter that is not taken or given twice, an `after` that is not
+/// an id, or a `limit` that is not a whole number or is out of range.
+pub fn summaries(raw: Option<&str>) -> Result<SummariesQuery, QueryError> {
+    let shape = SummariesQueryDto::from_pairs(decoded(raw))?;
+    let start = match shape.after {
+        None => Start::First,
+        Some(text) => Start::After(document_id(AFTER, &text)?),
+    };
+    let size = match shape.limit {
+        None => PageSize::DEFAULT,
+        // The error of `PageSize::new` repeats the number, and a `QueryError` never repeats
+        // the value: the rule alone is said.
+        Some(count) => PageSize::new(count).map_err(|_| {
+            bad(
+                LIMIT,
+                &format_args!("a page holds from 1 to {} documents", PageSize::MAX.get()),
+            )
+        })?,
+    };
+    Ok(SummariesQuery { start, size })
 }
 
 /// Reads the query of an unlink: the link.

@@ -4,6 +4,7 @@
 //! which argument broke which rule.
 
 use docnook::api::{LevelDto, OriginDto, parse};
+use docnook::app::{PageSize, PageSizeError, Start};
 use docnook::client::{self, Meta, UploadError};
 use docnook::domain::{DocumentId, Level, Reason, Uri, ValueError};
 use schemars::JsonSchema;
@@ -23,6 +24,9 @@ pub enum InputError {
     /// `id`.
     #[error("the id is not valid: {0}")]
     Id(#[source] parse::ParseError),
+    /// `limit`.
+    #[error("the limit is not valid: {0}")]
+    Limit(#[source] PageSizeError),
     /// `uri`.
     #[error("the link is not valid: {0}")]
     Uri(#[source] ValueError),
@@ -112,6 +116,17 @@ pub struct IdParams {
     pub id: String,
 }
 
+/// What `doc_list` is given.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ListParams {
+    /// The id to start after, from the `next` of the previous page. The first page when it is
+    /// not given.
+    pub after: Option<String>,
+    /// The most documents of the page. The description of the tool says the range, and the
+    /// number when it is not given.
+    pub limit: Option<u32>,
+}
+
 /// What `doc_save` is given.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct SaveParams {
@@ -167,6 +182,22 @@ pub enum LevelParam {
 /// The id a text names.
 pub fn document_id(text: &str) -> Result<DocumentId, InputError> {
     parse::document_id(text).map_err(InputError::Id)
+}
+
+/// Where a page starts: the first, or after the id the text names.
+pub fn start(after: Option<&str>) -> Result<Start, InputError> {
+    match after {
+        None => Ok(Start::First),
+        Some(text) => Ok(Start::After(document_id(text)?)),
+    }
+}
+
+/// How many documents a page holds: `limit`, whose range is the type's to say, or `default`.
+pub fn page_size(limit: Option<u32>, default: PageSize) -> Result<PageSize, InputError> {
+    match limit {
+        None => Ok(default),
+        Some(count) => PageSize::new(count).map_err(InputError::Limit),
+    }
 }
 
 /// The link a text names.

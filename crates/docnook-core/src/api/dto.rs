@@ -637,6 +637,55 @@ pub struct ListDto {
     pub documents: Vec<String>,
 }
 
+/// What one document of a list shows: the part of its [`RecordDto`] that says what the
+/// document is and whether the record can be trusted as it stands.
+///
+/// The fields are those of the record, with the same names and shapes. A record that is
+/// [`Partial`](CompletenessDto::Partial) passes on what it could not read in `unknown`
+/// and `unreadable`, as a record does; both are empty for a complete one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SummaryDto {
+    /// The id of the document.
+    pub document: String,
+    /// The state of the bytes. The name, media type and size of the document are in
+    /// the add it holds.
+    pub content: ContentDto,
+    /// Facts that disagree, such as adds that state different sizes.
+    pub conflicts: Vec<ConflictDto>,
+    /// Whether anything was left out.
+    pub completeness: CompletenessDto,
+    /// The latest time among the entries that were applied.
+    #[serde(default)]
+    pub last_at: Option<i64>,
+    /// Entries of a kind this version does not know.
+    pub unknown: Vec<UnknownDto>,
+    /// Stored items that could not be read.
+    pub unreadable: Vec<UnreadableDto>,
+}
+
+/// What follows a page of summaries.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum NextDto {
+    /// The page holds the last document.
+    End,
+    /// There is more: the next page starts after this document.
+    After {
+        /// The id to start after.
+        document: String,
+    },
+}
+
+/// One page of the documents of a space, each with its summary, in the order of their
+/// ids. A listing is not a snapshot: see `Library::summaries`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SummariesDto {
+    /// The summaries of the page.
+    pub summaries: Vec<SummaryDto>,
+    /// Whether there is another page, and where it starts.
+    pub next: NextDto,
+}
+
 /// Why a call failed, for a client to read.
 ///
 /// `code` is text, not an [`ErrorCodeDto`], so that a client reads an answer of a

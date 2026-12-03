@@ -9,9 +9,9 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use bytes::Bytes;
 use docnook_core::app::{
     AddError, Added, Attempt, BytesWrite, Clock, Created, DigestError, Digester, Fetched, Library,
-    Line, LinkError, Location, LocationError, LocationErrorKind, RemoveError, Removed, Report,
-    SetAside, SetAsideError, SetAsideOutcome, Stored, Upload, VerifyError, VerifyItemError,
-    Version, Wrote,
+    Line, LinkError, Location, LocationError, LocationErrorKind, Next, Page, PageSize, RemoveError,
+    Removed, Report, SetAside, SetAsideError, SetAsideOutcome, Start, Stored, Upload, VerifyError,
+    VerifyItemError, Version, Wrote,
 };
 use docnook_core::domain::{
     Absence, Actor, Addition, ByteSize, Check, Completeness, Conflict, Content, Corruption,
@@ -83,6 +83,12 @@ struct Faults {
     /// For this many calls of `bytes` or `size`, an entry is appended to the
     /// document first: it changes while it is being checked.
     churn: Arc<AtomicUsize>,
+    /// `entries` fails for this id.
+    fail_entries: Option<DocumentId>,
+    /// Counts the calls of `documents`.
+    documents_calls: Arc<AtomicUsize>,
+    /// Counts the calls of `entries`.
+    entries_calls: Arc<AtomicUsize>,
 }
 
 struct TestLocation {
@@ -160,12 +166,20 @@ impl Location for TestLocation {
     }
 
     async fn entries(&self, id: &DocumentId) -> Result<Vec<Decoded>, LocationError> {
+        self.faults.entries_calls.fetch_add(1, Ordering::SeqCst);
+        if self.faults.fail_entries.as_ref() == Some(id) {
+            return Err(LocationError::new(
+                LocationErrorKind::Unavailable,
+                "the entries failed",
+            ));
+        }
         let mut items = self.inner.entries(id).await?;
         items.extend(self.faults.extra_items.iter().cloned());
         Ok(items)
     }
 
     async fn documents(&self) -> Result<Vec<DocumentId>, LocationError> {
+        self.faults.documents_calls.fetch_add(1, Ordering::SeqCst);
         if self.faults.fail_documents.load(Ordering::SeqCst) {
             return Err(LocationError::new(
                 LocationErrorKind::Unavailable,
@@ -886,6 +900,256 @@ async fn list_has_documents_with_only_bytes_or_only_entries_once_each() {
     let mut expected = vec![both, only_bytes, only_entries];
     expected.sort();
     assert_eq!(library.list().await.expect("listed"), expected);
+}
+
+// ---- summaries ----
+
+const FIVE: [&[u8]; 5] = [b"one", b"two", b"three", b"four", b"five"];
+
+fn size_of_page(count: u32) -> PageSize {
+    PageSize::new(count).expect("in range")
+}
+
+/// A library with the five documents of `FIVE` added; the ids in order.
+async fn five_documents(faults: Faults) -> (TestLibrary, Vec<DocumentId>) {
+    let memory = memory();
+    let library = library_with(&memory, faults, SteppedClock::new(1000, 10));
+    for bytes in FIVE {
+        add_ok(&library, bytes).await;
+    }
+    let mut ids: Vec<DocumentId> = FIVE.iter().map(|bytes| id_of(bytes)).collect();
+    ids.sort();
+    (library, ids)
+}
+
+fn documents_of(page: &Page) -> Vec<DocumentId> {
+    page.records()
+        .iter()
+        .map(|record| record.document().clone())
+        .collect()
+}
+
+#[tokio::test]
+async fn pages_cut_the_listing_in_the_order_of_the_ids() {
+    let (library, ids) = five_documents(Faults::default()).await;
+
+    let first = library
+        .summaries(&Start::First, size_of_page(2))
+        .await
+        .expect("page");
+    assert_eq!(documents_of(&first), ids[0..2]);
+    assert_eq!(first.next(), &Next::After(ids[1].clone()));
+
+    let second = library
+        .summaries(&Start::After(ids[1].clone()), size_of_page(2))
+        .await
+        .expect("page");
+    assert_eq!(documents_of(&second), ids[2..4]);
+    assert_eq!(second.next(), &Next::After(ids[3].clone()));
+
+    let last = library
+        .summaries(&Start::After(ids[3].clone()), size_of_page(2))
+        .await
+        .expect("page");
+    assert_eq!(documents_of(&last), ids[4..5]);
+    assert_eq!(last.next(), &Next::End);
+}
+
+#[tokio::test]
+async fn a_page_that_ends_exactly_at_the_last_document_says_end() {
+    let (library, ids) = five_documents(Faults::default()).await;
+
+    let page = library
+        .summaries(&Start::First, size_of_page(5))
+        .await
+        .expect("page");
+    assert_eq!(documents_of(&page), ids);
+    assert_eq!(page.next(), &Next::End);
+
+    let bigger = library
+        .summaries(&Start::First, PageSize::MAX)
+        .await
+        .expect("page");
+    assert_eq!(documents_of(&bigger), ids);
+    assert_eq!(bigger.next(), &Next::End);
+}
+
+#[tokio::test]
+async fn a_start_after_the_last_id_is_an_empty_page_that_ends() {
+    let (library, ids) = five_documents(Faults::default()).await;
+    let page = library
+        .summaries(&Start::After(ids[4].clone()), size_of_page(2))
+        .await
+        .expect("page");
+    assert!(page.records().is_empty());
+    assert_eq!(page.next(), &Next::End);
+}
+
+#[tokio::test]
+async fn a_start_that_is_not_listed_begins_at_the_next_id_and_an_id_is_never_repeated() {
+    let (library, ids) = five_documents(Faults::default()).await;
+    // Greater than the third id and smaller than the fourth, and not a document.
+    let mut between = ids[2].to_string().into_bytes();
+    let last = between.len() - 1;
+    between[last] = if between[last] == b'f' {
+        b'e'
+    } else {
+        between[last] + 1
+    };
+    let between: DocumentId = String::from_utf8(between)
+        .expect("text")
+        .parse()
+        .expect("an id");
+    assert!(ids[2] < between);
+    let page = library
+        .summaries(&Start::After(between.clone()), size_of_page(2))
+        .await
+        .expect("page");
+    assert!(
+        page.records()
+            .iter()
+            .all(|record| *record.document() > between)
+    );
+    assert!(!documents_of(&page).contains(&ids[2]));
+
+    // After an id that is listed, that id is not in the page.
+    let after = library
+        .summaries(&Start::After(ids[0].clone()), PageSize::MAX)
+        .await
+        .expect("page");
+    assert_eq!(documents_of(&after), ids[1..]);
+}
+
+#[tokio::test]
+async fn an_empty_space_is_an_empty_page_that_ends() {
+    let memory = memory();
+    let library = library_at(&memory, 1000);
+    let page = library
+        .summaries(&Start::First, PageSize::DEFAULT)
+        .await
+        .expect("page");
+    assert!(page.records().is_empty());
+    assert_eq!(page.next(), &Next::End);
+}
+
+#[tokio::test]
+async fn a_record_that_cannot_be_read_fails_the_page() {
+    let mut ids: Vec<DocumentId> = FIVE.iter().map(|bytes| id_of(bytes)).collect();
+    ids.sort();
+    let memory = memory();
+    let faults = Faults {
+        fail_entries: Some(ids[1].clone()),
+        ..Faults::default()
+    };
+    let library = library_with(&memory, faults, SteppedClock::new(1000, 10));
+    // Written through a library that does not fail, then read through this one.
+    let writer = library_at(&memory, 1000);
+    for bytes in FIVE {
+        add_ok(&writer, bytes).await;
+    }
+    let failed = library.summaries(&Start::First, size_of_page(3)).await;
+    assert!(failed.is_err());
+    // A page that does not reach the document is read.
+    let after = library
+        .summaries(&Start::After(ids[1].clone()), size_of_page(3))
+        .await;
+    assert_eq!(documents_of(&after.expect("page")), ids[2..5]);
+}
+
+#[tokio::test]
+async fn a_failed_listing_fails_the_page() {
+    let fail = Arc::new(AtomicBool::new(true));
+    let memory = memory();
+    let library = library_with(
+        &memory,
+        Faults {
+            fail_documents: Arc::clone(&fail),
+            ..Faults::default()
+        },
+        SteppedClock::new(1000, 10),
+    );
+    assert!(
+        library
+            .summaries(&Start::First, PageSize::DEFAULT)
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn a_page_lists_once_and_reads_at_most_its_size_of_records() {
+    let documents_calls = Arc::new(AtomicUsize::new(0));
+    let entries_calls = Arc::new(AtomicUsize::new(0));
+    let (library, ids) = five_documents(Faults {
+        documents_calls: Arc::clone(&documents_calls),
+        entries_calls: Arc::clone(&entries_calls),
+        ..Faults::default()
+    })
+    .await;
+
+    for (start, size, shown) in [
+        (Start::First, 2_u32, 2_usize),
+        (Start::After(ids[1].clone()), 2, 2),
+        (Start::After(ids[3].clone()), 2, 1),
+        (Start::First, 200, 5),
+        (Start::After(ids[4].clone()), 3, 0),
+    ] {
+        documents_calls.store(0, Ordering::SeqCst);
+        entries_calls.store(0, Ordering::SeqCst);
+        let page = library
+            .summaries(&start, size_of_page(size))
+            .await
+            .expect("page");
+        assert_eq!(page.records().len(), shown);
+        assert_eq!(documents_calls.load(Ordering::SeqCst), 1, "{start:?}");
+        assert_eq!(entries_calls.load(Ordering::SeqCst), shown, "{start:?}");
+        assert!(
+            entries_calls.load(Ordering::SeqCst) <= usize::try_from(size).expect("fits"),
+            "{start:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_partial_record_is_in_the_page_as_partial_with_what_it_could_not_read() {
+    let junk = Unreadable::new(b"junk".to_vec(), UnreadableWhy::Undecodable);
+    let (library, ids) = five_documents(Faults {
+        extra_items: vec![Decoded::Unreadable(junk)],
+        ..Faults::default()
+    })
+    .await;
+    let page = library
+        .summaries(&Start::First, size_of_page(2))
+        .await
+        .expect("page");
+    assert_eq!(documents_of(&page), ids[0..2]);
+    for record in page.records() {
+        assert_eq!(record.completeness(), Completeness::Partial);
+        assert_eq!(record.unreadable().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn removed_documents_and_documents_with_only_entries_are_in_the_pages() {
+    let memory = memory();
+    let library = library_at(&memory, 1000);
+    add_ok(&library, b"kept").await;
+    add_ok(&library, b"gone").await;
+    library
+        .remove(&id_of(b"gone"), reason(), actor())
+        .await
+        .expect("removed");
+    let only_entries = id_of(b"only entries");
+    append_added(&memory, &only_entries, 1, 12).await;
+
+    let page = library
+        .summaries(&Start::First, PageSize::DEFAULT)
+        .await
+        .expect("page");
+    let mut expected = vec![id_of(b"kept"), id_of(b"gone"), only_entries];
+    expected.sort();
+    assert_eq!(documents_of(&page), expected);
+    assert_eq!(page.next(), &Next::End);
 }
 
 // ---- verify ----

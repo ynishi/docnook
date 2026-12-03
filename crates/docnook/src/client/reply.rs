@@ -4,8 +4,9 @@
 
 use std::time::Duration;
 
-use docnook_core::api::{ContentDto, ErrorCodeDto, ErrorDto, FetchedDto};
-use docnook_core::domain::MediaType;
+use docnook_core::api::{ContentDto, ErrorCodeDto, ErrorDto, FetchedDto, parse};
+use docnook_core::app::Start;
+use docnook_core::domain::{DocumentId, MediaType};
 use serde::de::DeserializeOwned;
 
 use super::failure::{ConflictKind, DecodeError, Failure};
@@ -51,6 +52,41 @@ pub fn reply<T: DeserializeOwned>(
         })
     } else {
         Err(failure(status, headers, body))
+    }
+}
+
+/// The document an answer names, such as the one a page of summaries says the next page
+/// starts after. A text that is not an id is an answer that is not in the shape this client
+/// reads ([`Failure::Decode`]), and is not read as a document.
+///
+/// # Errors
+///
+/// [`Failure::Decode`] when the text is not an id.
+pub fn named_document(text: &str) -> Result<DocumentId, Failure> {
+    parse::document_id(text).map_err(|source| {
+        Failure::Decode(DecodeError::caused_by(
+            "the answer names a document that is not an id",
+            source,
+        ))
+    })
+}
+
+/// Where the page after one read from `start` starts, when the answer says it starts after
+/// the document `text` names. The documents are in the order of their ids, so that id is
+/// greater than the one the page started after: an answer that names it or one before it
+/// would have a walk through the pages read the same pages again without end, and is an
+/// answer this client does not read ([`Failure::Decode`]).
+///
+/// # Errors
+///
+/// [`Failure::Decode`] when the text is not an id, or names an id that is not after `start`.
+pub fn next_start(start: &Start, text: &str) -> Result<Start, Failure> {
+    let after = named_document(text)?;
+    match start {
+        Start::After(before) if after <= *before => Err(Failure::Decode(DecodeError::new(
+            "the answer says the next page starts where this one did, or before",
+        ))),
+        Start::First | Start::After(_) => Ok(Start::After(after)),
     }
 }
 
@@ -516,5 +552,30 @@ mod tests {
             Err(Failure::Unavailable { retry_after, .. }) => assert_eq!(retry_after, None),
             other => panic!("not unavailable: {other:?}"),
         }
+    }
+
+    #[test]
+    fn the_next_page_starts_after_the_one_before() {
+        let id = |digit: &str| format!("sha256:{}", digit.repeat(64));
+        let after = |text: &str| Start::After(named_document(text).expect("an id"));
+        assert_eq!(
+            next_start(&Start::First, &id("1")).expect("a start"),
+            after(&id("1"))
+        );
+        assert_eq!(
+            next_start(&after(&id("1")), &id("2")).expect("a start"),
+            after(&id("2"))
+        );
+        // The same id, or one before it, would read the same pages again.
+        for text in [id("2"), id("1")] {
+            assert!(matches!(
+                next_start(&after(&id("2")), &text),
+                Err(Failure::Decode(_))
+            ));
+        }
+        assert!(matches!(
+            next_start(&Start::First, "not an id"),
+            Err(Failure::Decode(_))
+        ));
     }
 }

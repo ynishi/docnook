@@ -1,0 +1,63 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:9c8a278aac3be1a5a484da3ba1732657b38e32bc8812bcd0cc2d8b94bb856716",
+      "link": "tests",
+      "name": "crates/docnook/src/cli.rs::tests::binary_is_not_written_to_a_terminal",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:1f180f1b1f7aa4819a585638f2981a8a8ccc70efd1030cea11814e17fcae98b1",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp.rs::tests::text_goes_in_and_comes_back_with_the_warning_beside_it",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:0b3a0fc1ac9229f05c49ef4efe781968c9cb5717c1d441b8c6e6236103863f98",
+      "link": "tests",
+      "name": "crates/docnook/src/mcp.rs::tests::the_text_a_tool_returns_is_at_most_256_kib",
+      "space": "rust-test",
+      "state": "present"
+    },
+    {
+      "hash": "sha256:22621dbe6b8bc4758e1cb5f0012bcfe0aa0a323a4010ce017a7cad2f1f0c750a",
+      "link": "tests",
+      "name": "crates/docnook/tests/client.rs::one_table_says_which_documents_are_text",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796291415813,
+  "expires": null,
+  "frame": [
+    {
+      "address": "2ed8e4ae842980b919c97e0ea82e355e7c94f408",
+      "hash": "sha256:5f539281b4a5df2da97d39b1a4bc6343b46e5ff53091254f276f847313fd260f",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "15"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f4b0-2d15-7c15-9d15-5a8b2c4e7f15"
+    }
+  ],
+  "id": "01a23b4f-d127-768d-8431-3694b9778865",
+  "kind": "decision",
+  "reason": "Read: the change adds the pages of summaries beside what these documents pin. The token still alone decides the space, the actor and the permission to delete; the client still checks what it receives; the pinned tests still show what their documents say, and the tables of 401, 400 and the errors of a place gained the cases of the new path.",
+  "revision": "f642da1351a576c00b9dbbc5eb6e485a8c18421d",
+  "seen": "sha256:ba04e7f98f6771d2563e5d92876f27abbd90be44a22fc2a668a0a615d9345158",
+  "seen_address": "6948e5d278f82155df62b219473c0da3beb24e3e",
+  "subject": "01a2f3a0-1c89-7a89-8b89-c0de00000089",
+  "v": 1,
+  "verb": "approve"
+}

@@ -17,20 +17,23 @@
 //! argument and never printed.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 use clap::error::ErrorKind;
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use docnook::api::{
-    AddedDto, AttemptDto, BytesWriteDto, ContentDto, FindingDto, ItemErrorDto, LevelDto, LineDto,
-    OriginDto, RecordDto, RemovedDto, ReportDto, VerdictDto, WroteDto, parse,
+    AddedDto, AdditionDto, AttemptDto, BytesWriteDto, ConflictDto, ContentDto, FindingDto,
+    ItemErrorDto, LevelDto, LineDto, NextDto, OriginDto, RecordDto, RecordedDto, RemovalDto,
+    RemovedDto, ReportDto, SetAsideNoteDto, SummariesDto, SummaryDto, VerdictDto, WroteDto, parse,
 };
+use docnook::app::{PageSize, Start};
 use docnook::client::{
     self, Body, Client, Document, Failure, Meta, ServerUrl, Token, TokenError, Upload, UploadError,
     classify,
 };
-use docnook::domain::{DocumentId, Level, Reason, Uri};
+use docnook::domain::{Completeness, DocumentId, Level, Reason, Uri};
 use serde::Serialize;
 use tokio::io::AsyncWriteExt;
 
@@ -83,8 +86,8 @@ enum Command {
         /// The id of the document
         id: String,
     },
-    /// List the ids of the documents
-    List,
+    /// List the documents, a line each: id, state, size, media type and file name
+    List(ListArgs),
     /// Attach a link to a document
     Link {
         /// The id of the document
@@ -119,6 +122,13 @@ enum Command {
     },
     /// Serve MCP over standard input and output, for a coding agent
     Mcp(McpArgs),
+}
+
+#[derive(Debug, Args)]
+struct ListArgs {
+    /// Print only the ids, a line each (what a server older than the summaries answers too)
+    #[arg(long)]
+    ids: bool,
 }
 
 #[derive(Debug, Args)]
@@ -324,9 +334,13 @@ async fn command(cli: Cli) -> Result<Outcome, CommandError> {
                 .await?;
             show(json, &record, || describe_record(&record))
         }
-        Command::List => {
+        Command::List(ListArgs { ids: true }) => {
             let list = connect(&connection).await?.list().await?;
             show(json, &list, || list.documents.join("\n"))
+        }
+        Command::List(ListArgs { ids: false }) => {
+            let all = every_summary(&connect(&connection).await?).await?;
+            show(json, &all, || describe_summaries(&all))
         }
         Command::Link { id, uri } => {
             let record = connect(&connection)
@@ -645,23 +659,190 @@ fn describe_added(added: &AddedDto) -> String {
     format!("{}  {what}{note}", added.record.document)
 }
 
+/// Every document of the space, from the first page to the one that says there is no more:
+/// pages of the most documents a page holds, because every page lists the whole space on the
+/// server and so the fewer pages the less of that is done. The answer is the pages put together,
+/// and its `next` is the end that was reached. Each page must start after the one before
+/// ([`client::next_start`]), so an answer that does not move on ends the walk as a failure
+/// instead of reading the same pages without end.
+async fn every_summary(client: &Client) -> Result<SummariesDto, CommandError> {
+    let mut start = Start::First;
+    let mut summaries = Vec::new();
+    loop {
+        let page = client.summaries(&start, PageSize::MAX).await?;
+        summaries.extend(page.summaries);
+        match page.next {
+            NextDto::End => break,
+            NextDto::After { document } => {
+                start = client::next_start(&start, &document)?;
+            }
+        }
+    }
+    Ok(SummariesDto {
+        summaries,
+        next: NextDto::End,
+    })
+}
+
+/// What the content of a document is, for showing it: the one place of this module that tells
+/// the four states of a [`ContentDto`] apart. Each variant points at the value it was made from,
+/// so what is shown of a state is taken from the shape and not made again.
+enum Shown<'a> {
+    Absent,
+    Stored(&'a RecordedDto<AdditionDto>),
+    Removed(&'a RemovalDto),
+    SetAside(&'a SetAsideNoteDto),
+}
+
+impl<'a> Shown<'a> {
+    fn of(content: &'a ContentDto) -> Self {
+        match content {
+            ContentDto::Absent => Self::Absent,
+            ContentDto::Stored(added) => Self::Stored(added),
+            ContentDto::Removed(removal) => Self::Removed(removal),
+            ContentDto::SetAside(note) => Self::SetAside(note),
+        }
+    }
+
+    /// The name of the state.
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Absent => "absent",
+            Self::Stored(_) => "stored",
+            Self::Removed(_) => "removed",
+            Self::SetAside(_) => "set aside",
+        }
+    }
+
+    /// The add a line shows: the one that is in force for a stored document, and the one a
+    /// removed or set-aside document had when the record says so.
+    fn addition(&self) -> Option<&'a AdditionDto> {
+        match self {
+            Self::Absent => None,
+            Self::Stored(added) => Some(&added.value),
+            Self::Removed(removal) => removal.was.as_ref().map(|added| &added.value),
+            Self::SetAside(note) => note.was.as_ref().map(|added| &added.value),
+        }
+    }
+}
+
+/// The name of a completeness, which is written here and nowhere else.
+fn completeness_name(completeness: Completeness) -> &'static str {
+    match completeness {
+        Completeness::Complete => "complete",
+        Completeness::Partial => "partial",
+    }
+}
+
+/// What a line says of its document besides its state: that its record is partial, and that it
+/// has facts that disagree (of any kind: `docnook record` says which). [`Display`](fmt::Display)
+/// is the only place that writes them, each after a space, so a line adds the marks and does not
+/// look at them.
+struct Marks {
+    completeness: Completeness,
+    conflicts: usize,
+}
+
+impl Marks {
+    fn of(completeness: Completeness, conflicts: &[ConflictDto]) -> Self {
+        Self {
+            completeness,
+            conflicts: conflicts.len(),
+        }
+    }
+}
+
+impl fmt::Display for Marks {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.completeness {
+            Completeness::Complete => {}
+            Completeness::Partial => write!(f, " {}", completeness_name(Completeness::Partial))?,
+        }
+        if self.conflicts > 0 {
+            write!(f, " conflict")?;
+        }
+        Ok(())
+    }
+}
+
+/// The line of a document: its id, its state and marks, its size, its media type and its file
+/// name, separated by tabs, with `-` for what there is none of. The text is the server's: a
+/// file name the server took has no control character, but the client does not take that on
+/// trust, so a control character in the id, the media type or the file name is written escaped
+/// ([`char::escape_default`]) and can neither break a column nor command a terminal. What a
+/// partial record could not read is not in the line; `--json` and `docnook record` have it.
+fn describe_summary(summary: &SummaryDto) -> String {
+    let shown = Shown::of(&summary.content);
+    let marks = Marks::of(
+        parse::completeness(summary.completeness),
+        &summary.conflicts,
+    );
+    let (size, media_type, file_name) = match shown.addition() {
+        Some(addition) => (
+            addition.size.to_string(),
+            addition.media_type.as_str(),
+            addition.file_name.as_deref().unwrap_or("-"),
+        ),
+        None => ("-".to_owned(), "-", "-"),
+    };
+    format!(
+        "{}\t{}{marks}\t{size}\t{}\t{}",
+        Escaped(&summary.document),
+        shown.name(),
+        Escaped(media_type),
+        Escaped(file_name)
+    )
+}
+
+/// Text of the server's in a line, with each control character escaped.
+struct Escaped<'a>(&'a str);
+
+impl fmt::Display for Escaped<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for c in self.0.chars() {
+            if c.is_control() {
+                write!(f, "{}", c.escape_default())?;
+            } else {
+                write!(f, "{c}")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn describe_summaries(summaries: &SummariesDto) -> String {
+    summaries
+        .summaries
+        .iter()
+        .map(describe_summary)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn describe_record(record: &RecordDto) -> String {
-    let content = match &record.content {
-        ContentDto::Absent => "absent: no add and no removal has been seen".to_owned(),
-        ContentDto::Stored(added) => {
+    let shown = Shown::of(&record.content);
+    let content = match &shown {
+        Shown::Absent => format!("{}: no add and no removal has been seen", shown.name()),
+        Shown::Stored(added) => {
             let name = added
                 .value
                 .file_name
                 .as_deref()
                 .map_or(String::new(), |name| format!(", {name}"));
             format!(
-                "stored ({} bytes, {}{name})",
-                added.value.size, added.value.media_type
+                "{} ({} bytes, {}{name})",
+                shown.name(),
+                added.value.size,
+                added.value.media_type
             )
         }
-        ContentDto::Removed(removal) => format!("removed ({})", removal.removal.value),
-        ContentDto::SetAside(note) => {
-            format!("set aside (the bytes hashed to {})", note.set_aside.value)
+        Shown::Removed(removal) => format!("{} ({})", shown.name(), removal.removal.value),
+        Shown::SetAside(note) => {
+            format!(
+                "{} (the bytes hashed to {})",
+                shown.name(),
+                note.set_aside.value
+            )
         }
     };
     let mut text = format!("document: {}\ncontent: {content}\n", record.document);
@@ -671,10 +852,7 @@ fn describe_record(record: &RecordDto) -> String {
     text.push_str(&format!("origins: {}\n", record.origins.len()));
     text.push_str(&format!(
         "completeness: {}",
-        match record.completeness {
-            docnook::api::CompletenessDto::Complete => "complete",
-            docnook::api::CompletenessDto::Partial => "partial",
-        }
+        completeness_name(parse::completeness(record.completeness))
     ));
     text
 }
@@ -726,7 +904,7 @@ fn describe_report(report: &ReportDto) -> String {
                 if let Some(found) = found {
                     text.push_str(&format!("{id}  {found}\n"));
                 }
-                if matches!(completeness, docnook::api::CompletenessDto::Partial) {
+                if parse::completeness(*completeness) == Completeness::Partial {
                     text.push_str(&format!("{id}  the record is partial\n"));
                 }
             }
@@ -933,6 +1111,395 @@ mod tests {
         // A sample that is not one part of one or more is refused by the one reading of a level.
         assert!(named(&["verify", "sample", "--part", "4", "--of", "4"]).is_err());
         assert!(named(&["verify", "sample", "--part", "0", "--of", "0"]).is_err());
+    }
+
+    fn doc_id(n: u8) -> String {
+        format!("sha256:{}", format!("{n:02x}").repeat(32))
+    }
+
+    fn added(size: u64, media_type: &str, file_name: Option<&str>) -> RecordedDto<AdditionDto> {
+        RecordedDto {
+            at: 1,
+            actor: "someone".to_owned(),
+            value: AdditionDto {
+                size,
+                media_type: media_type.to_owned(),
+                file_name: file_name.map(str::to_owned),
+            },
+        }
+    }
+
+    fn removal(was: Option<RecordedDto<AdditionDto>>) -> ContentDto {
+        ContentDto::Removed(RemovalDto {
+            removal: RecordedDto {
+                at: 2,
+                actor: "someone".to_owned(),
+                value: "not needed".to_owned(),
+            },
+            was,
+        })
+    }
+
+    fn set_aside(was: Option<RecordedDto<AdditionDto>>) -> ContentDto {
+        ContentDto::SetAside(SetAsideNoteDto {
+            set_aside: RecordedDto {
+                at: 2,
+                actor: "someone".to_owned(),
+                value: doc_id(9),
+            },
+            was,
+        })
+    }
+
+    fn entry_of(n: u8, size: u64) -> docnook::api::EntryDto {
+        docnook::api::EntryDto {
+            document: doc_id(n),
+            at: 3,
+            actor: "other".to_owned(),
+            kind: docnook::api::EntryKindDto::Added {
+                addition: AdditionDto {
+                    size,
+                    media_type: "text/plain".to_owned(),
+                    file_name: None,
+                },
+            },
+        }
+    }
+
+    fn summary(
+        content: ContentDto,
+        conflicts: Vec<ConflictDto>,
+        completeness: docnook::api::CompletenessDto,
+    ) -> SummaryDto {
+        SummaryDto {
+            document: doc_id(1),
+            content,
+            conflicts,
+            completeness,
+            last_at: Some(2),
+            unknown: Vec::new(),
+            unreadable: Vec::new(),
+        }
+    }
+
+    fn record(content: ContentDto, completeness: docnook::api::CompletenessDto) -> RecordDto {
+        RecordDto {
+            document: doc_id(1),
+            content,
+            additions: Vec::new(),
+            removals: Vec::new(),
+            set_asides: Vec::new(),
+            origins: Vec::new(),
+            links: Vec::new(),
+            conflicts: Vec::new(),
+            completeness,
+            last_at: None,
+            unknown: Vec::new(),
+            unreadable: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn what_is_shown_of_each_state() {
+        use docnook::api::CompletenessDto::{Complete, Partial};
+
+        let stored = ContentDto::Stored(added(5, "text/plain", Some("a.txt")));
+        let shown = Shown::of(&stored);
+        assert!(matches!(shown, Shown::Stored(_)));
+        assert_eq!(shown.name(), "stored");
+        assert_eq!(shown.addition().map(|add| add.size), Some(5));
+
+        let absent = ContentDto::Absent;
+        let shown = Shown::of(&absent);
+        assert!(matches!(shown, Shown::Absent));
+        assert_eq!(shown.name(), "absent");
+        assert!(shown.addition().is_none());
+
+        // A removed or set-aside document shows the add it had, when the record has one.
+        let with_was = removal(Some(added(7, "application/pdf", None)));
+        let shown = Shown::of(&with_was);
+        assert!(matches!(shown, Shown::Removed(_)));
+        assert_eq!(shown.name(), "removed");
+        assert_eq!(shown.addition().map(|add| add.size), Some(7));
+        let without = removal(None);
+        assert!(Shown::of(&without).addition().is_none());
+        let aside = set_aside(Some(added(8, "text/plain", Some("b.txt"))));
+        let shown = Shown::of(&aside);
+        assert!(matches!(shown, Shown::SetAside(_)));
+        assert_eq!(shown.name(), "set aside");
+        assert_eq!(shown.addition().map(|add| add.size), Some(8));
+        assert!(Shown::of(&set_aside(None)).addition().is_none());
+
+        // The names of the two completenesses are written once.
+        assert_eq!(completeness_name(Completeness::Complete), "complete");
+        assert_eq!(completeness_name(Completeness::Partial), "partial");
+        // And what is told of a record is what is in the shape.
+        assert_eq!(completeness_name(parse::completeness(Partial)), "partial");
+        assert_eq!(completeness_name(parse::completeness(Complete)), "complete");
+    }
+
+    #[test]
+    fn a_line_is_the_id_the_state_and_what_the_add_said() {
+        use docnook::api::CompletenessDto::Complete;
+
+        let id = doc_id(1);
+        let line = |content, conflicts, completeness| {
+            describe_summary(&summary(content, conflicts, completeness))
+        };
+        // The five columns of a stored document.
+        assert_eq!(
+            line(
+                ContentDto::Stored(added(5, "text/plain", Some("a.txt"))),
+                Vec::new(),
+                Complete
+            ),
+            format!("{id}\tstored\t5\ttext/plain\ta.txt")
+        );
+        // An add with no file name has `-` for it.
+        assert_eq!(
+            line(
+                ContentDto::Stored(added(0, "application/pdf", None)),
+                Vec::new(),
+                Complete
+            ),
+            format!("{id}\tstored\t0\tapplication/pdf\t-")
+        );
+        // A document with no add to show has `-` for the three.
+        assert_eq!(
+            line(ContentDto::Absent, Vec::new(), Complete),
+            format!("{id}\tabsent\t-\t-\t-")
+        );
+        // A removed document shows the add it had, and `-` when it had none.
+        assert_eq!(
+            line(
+                removal(Some(added(13, "text/plain", Some("gone.txt")))),
+                Vec::new(),
+                Complete
+            ),
+            format!("{id}\tremoved\t13\ttext/plain\tgone.txt")
+        );
+        assert_eq!(
+            line(removal(None), Vec::new(), Complete),
+            format!("{id}\tremoved\t-\t-\t-")
+        );
+        assert_eq!(
+            line(
+                set_aside(Some(added(4, "text/plain", None))),
+                Vec::new(),
+                Complete
+            ),
+            format!("{id}\tset aside\t4\ttext/plain\t-")
+        );
+    }
+
+    #[test]
+    fn a_line_says_when_the_record_is_partial_or_has_facts_that_disagree() {
+        use docnook::api::CompletenessDto::{Complete, Partial};
+
+        let id = doc_id(1);
+        let stored = || ContentDto::Stored(added(5, "text/plain", Some("a.txt")));
+        let size_disagrees = ConflictDto::SizeDisagrees {
+            first: 5,
+            entry: entry_of(1, 6),
+        };
+        let foreign = ConflictDto::Foreign {
+            entry: entry_of(2, 5),
+        };
+        let line =
+            |conflicts, completeness| describe_summary(&summary(stored(), conflicts, completeness));
+        assert_eq!(
+            line(Vec::new(), Partial),
+            format!("{id}\tstored partial\t5\ttext/plain\ta.txt")
+        );
+        // One mark for a kind of conflict, whichever it is, and for any number of them.
+        for conflicts in [
+            vec![size_disagrees.clone()],
+            vec![foreign.clone()],
+            vec![size_disagrees.clone(), foreign.clone()],
+        ] {
+            assert_eq!(
+                line(conflicts, Complete),
+                format!("{id}\tstored conflict\t5\ttext/plain\ta.txt")
+            );
+        }
+        assert_eq!(
+            line(vec![size_disagrees, foreign], Partial),
+            format!("{id}\tstored partial conflict\t5\ttext/plain\ta.txt")
+        );
+        // What a partial record could not read is not in the line.
+        let mut row = summary(stored(), Vec::new(), Partial);
+        row.unknown = vec![docnook::api::UnknownDto {
+            at: 1,
+            actor: "someone".to_owned(),
+            kind: "future".to_owned(),
+            payload: "AP8=".to_owned(),
+        }];
+        row.unreadable = vec![docnook::api::UnreadableDto {
+            raw: "anVuaw==".to_owned(),
+            why: docnook::api::WhyDto::Undecodable,
+        }];
+        let text = describe_summary(&row);
+        assert_eq!(text, format!("{id}\tstored partial\t5\ttext/plain\ta.txt"));
+        // Marks are written by `Display` alone.
+        assert_eq!(Marks::of(Completeness::Complete, &[]).to_string(), "");
+        assert_eq!(
+            Marks::of(Completeness::Partial, &[]).to_string(),
+            " partial"
+        );
+    }
+
+    #[test]
+    fn a_line_escapes_the_control_characters_of_what_the_server_sent() {
+        use docnook::api::CompletenessDto::Complete;
+
+        let id = doc_id(1);
+        let line = describe_summary(&summary(
+            ContentDto::Stored(added(5, "text/plain\t", Some("a\u{1b}[2J\tb.txt"))),
+            Vec::new(),
+            Complete,
+        ));
+        assert_eq!(
+            line,
+            format!("{id}\tstored\t5\ttext/plain\\t\ta\\u{{1b}}[2J\\tb.txt")
+        );
+        assert!(!line.contains('\u{1b}'));
+        assert_eq!(line.matches('\t').count(), 4);
+    }
+
+    #[test]
+    fn the_lines_are_one_for_each_document_and_none_for_none() {
+        use docnook::api::CompletenessDto::Complete;
+
+        let none = SummariesDto {
+            summaries: Vec::new(),
+            next: NextDto::End,
+        };
+        assert_eq!(describe_summaries(&none), "");
+        let two = SummariesDto {
+            summaries: vec![
+                summary(ContentDto::Absent, Vec::new(), Complete),
+                SummaryDto {
+                    document: doc_id(2),
+                    ..summary(ContentDto::Absent, Vec::new(), Complete)
+                },
+            ],
+            next: NextDto::End,
+        };
+        assert_eq!(
+            describe_summaries(&two),
+            format!(
+                "{}\tabsent\t-\t-\t-\n{}\tabsent\t-\t-\t-",
+                doc_id(1),
+                doc_id(2)
+            )
+        );
+    }
+
+    /// What `record` prints is fixed, byte for byte, for every state and both completenesses.
+    #[test]
+    fn what_record_prints_is_as_it_was() {
+        use docnook::api::CompletenessDto::{Complete, Partial};
+
+        let id = doc_id(1);
+        let text = |content, completeness| describe_record(&record(content, completeness));
+        assert_eq!(
+            text(ContentDto::Absent, Complete),
+            format!(
+                "document: {id}\ncontent: absent: no add and no removal has been seen\norigins: 0\ncompleteness: complete"
+            )
+        );
+        assert_eq!(
+            text(
+                ContentDto::Stored(added(5, "text/plain", Some("a.txt"))),
+                Complete
+            ),
+            format!(
+                "document: {id}\ncontent: stored (5 bytes, text/plain, a.txt)\norigins: 0\ncompleteness: complete"
+            )
+        );
+        assert_eq!(
+            text(ContentDto::Stored(added(5, "text/plain", None)), Partial),
+            format!(
+                "document: {id}\ncontent: stored (5 bytes, text/plain)\norigins: 0\ncompleteness: partial"
+            )
+        );
+        assert_eq!(
+            text(removal(Some(added(5, "text/plain", None))), Complete),
+            format!(
+                "document: {id}\ncontent: removed (not needed)\norigins: 0\ncompleteness: complete"
+            )
+        );
+        assert_eq!(
+            text(set_aside(None), Partial),
+            format!(
+                "document: {id}\ncontent: set aside (the bytes hashed to {})\norigins: 0\ncompleteness: partial",
+                doc_id(9)
+            )
+        );
+        let mut linked = record(ContentDto::Absent, Complete);
+        linked.links = vec!["https://example.org/x".to_owned()];
+        assert_eq!(
+            describe_record(&linked),
+            format!(
+                "document: {id}\ncontent: absent: no add and no removal has been seen\nlink: https://example.org/x\norigins: 0\ncompleteness: complete"
+            )
+        );
+    }
+
+    /// What `verify` prints says a partial record is, and does not say it of a complete one.
+    #[test]
+    fn what_verify_prints_of_a_partial_record_is_as_it_was() {
+        use docnook::api::{
+            CheckDto,
+            CompletenessDto::{Complete, Partial},
+        };
+
+        let report = |completeness| ReportDto {
+            level: LevelDto::Exists,
+            lines: vec![LineDto::Found {
+                id: doc_id(1),
+                check: CheckDto::Size,
+                finding: FindingDto::Healthy,
+                completeness,
+            }],
+            counts: docnook::api::CountsDto {
+                healthy: 1,
+                size_mismatch: 0,
+                unexpected: 0,
+                missing: 0,
+                not_stored: 0,
+                corrupt: 0,
+                set_aside_tried: 0,
+                unchecked: 0,
+                total: 1,
+            },
+            verdict: VerdictDto::Clean,
+        };
+        let header = "1 documents: 1 healthy, 0 size mismatch, 0 unexpected, 0 missing, 0 not stored, 0 corrupt, 0 set aside tried, 0 unchecked\n";
+        assert_eq!(
+            describe_report(&report(Partial)),
+            format!(
+                "{header}{}  the record is partial\nverdict: clean",
+                doc_id(1)
+            )
+        );
+        assert_eq!(
+            describe_report(&report(Complete)),
+            format!("{header}verdict: clean")
+        );
+    }
+
+    #[test]
+    fn list_takes_ids_and_nothing_else() {
+        let ids = |args: &[&str]| match parse_args(args).expect("parses").command {
+            Command::List(list) => list.ids,
+            other => panic!("not a list: {other:?}"),
+        };
+        assert!(!ids(&["list"]));
+        assert!(ids(&["list", "--ids"]));
+        assert!(ids(&["list", "--ids", "--json"]));
+        assert!(parse_args(&["list", "--id"]).is_err());
+        assert!(parse_args(&["list", "sha256:0"]).is_err());
     }
 
     #[test]

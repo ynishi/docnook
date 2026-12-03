@@ -9,7 +9,7 @@
 //! of one space), [`Clock`] and [`Digester`].
 //!
 //! [`Library`] is the use cases over one location: `add`, `record`, `get`,
-//! `list`, `link`, `unlink`, `remove` and `verify`. Rules 10, 11 and 12 of the
+//! `list`, `summaries`, `link`, `unlink`, `remove` and `verify`. Rules 10, 11 and 12 of the
 //! model (`docnook::model`) are carried out here and in the domain, and are not
 //! written again below; what follows is what a use case does on top of them.
 //!
@@ -220,8 +220,8 @@
 //!
 //! Each use case has an error of its own, and each variant's doc says what it
 //! means and how to fix it: [`AddError`], [`GetError`], [`LinkError`],
-//! [`RemoveError`] and [`VerifyError`]. `record` and `list` can fail only with
-//! a [`LocationError`]. Failures of the outside world arrive as
+//! [`RemoveError`] and [`VerifyError`]. `record`, `list` and `summaries` can fail
+//! only with a [`LocationError`]. Failures of the outside world arrive as
 //! [`LocationError`] and [`DigestError`], with the place's own error inside as
 //! the source. A verify turns the failures of one document into its line
 //! ([`VerifyItemError`], [`Attempt`]) and fails only when the documents cannot
@@ -240,6 +240,7 @@
 //! of the call, and it is reported as it was.
 
 mod library;
+mod page;
 mod port;
 mod verify;
 
@@ -247,6 +248,7 @@ pub use library::{
     AddError, Added, BytesWrite, Fetched, GetError, Library, LinkError, RemoveError, Removed,
     Upload, Wrote,
 };
+pub use page::{Next, Page, PageSize, PageSizeError, Start};
 pub use port::{
     Clock, Created, DigestError, Digester, Location, LocationError, LocationErrorKind,
     SetAsideOutcome, Stored, Version,

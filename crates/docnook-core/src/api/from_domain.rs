@@ -8,13 +8,14 @@ use base64::engine::general_purpose::STANDARD;
 use super::dto::{
     AddedDto, AdditionDto, AttemptDto, BytesWriteDto, CheckDto, CompletenessDto, ConflictDto,
     ContentDto, CorruptionDto, CountsDto, EntryDto, EntryKindDto, ErrorCodeDto, ErrorDto,
-    FetchedDto, FindingDto, ItemErrorDto, LevelDto, LineDto, ListDto, LocationKindDto, NotTriedDto,
-    OriginDto, RecordDto, RecordedDto, RemovalDto, RemovedDto, ReportDto, SetAsideNoteDto,
-    UnexpectedDto, UnknownDto, UnreadableDto, VerdictDto, WhyDto, WroteDto,
+    FetchedDto, FindingDto, ItemErrorDto, LevelDto, LineDto, ListDto, LocationKindDto, NextDto,
+    NotTriedDto, OriginDto, RecordDto, RecordedDto, RemovalDto, RemovedDto, ReportDto,
+    SetAsideNoteDto, SummariesDto, SummaryDto, UnexpectedDto, UnknownDto, UnreadableDto,
+    VerdictDto, WhyDto, WroteDto,
 };
 use crate::app::{
-    Added, Attempt, BytesWrite, Counts, Fetched, Line, LocationErrorKind, Removed, Report,
-    SetAsideError, Verdict, VerifyItemError, Wrote,
+    Added, Attempt, BytesWrite, Counts, Fetched, Line, LocationErrorKind, Next, Page, Removed,
+    Report, SetAsideError, Verdict, VerifyItemError, Wrote,
 };
 use crate::domain::{
     Absence, Addition, Completeness, Conflict, Content, Corruption, DocumentId, Entry, EntryKind,
@@ -210,14 +211,48 @@ pub fn record(record: &Record) -> RecordDto {
         completeness: completeness(&record.completeness()),
         last_at: record.last_at().map(crate::domain::Timestamp::unix_millis),
         unknown: record.unknown().iter().filter_map(unknown).collect(),
-        unreadable: record
-            .unreadable()
-            .iter()
-            .map(|item| UnreadableDto {
-                raw: STANDARD.encode(item.raw()),
-                why: why(item.why()),
-            })
-            .collect(),
+        unreadable: unreadable_items(record),
+    }
+}
+
+fn unreadable_items(record: &Record) -> Vec<UnreadableDto> {
+    record
+        .unreadable()
+        .iter()
+        .map(|item| UnreadableDto {
+            raw: STANDARD.encode(item.raw()),
+            why: why(item.why()),
+        })
+        .collect()
+}
+
+/// What a list shows of one record: the same mapping of the content, the conflicts,
+/// the completeness, the entries of an unknown kind and the unreadable items as in
+/// [`record`].
+#[must_use]
+pub fn summary(record: &Record) -> SummaryDto {
+    SummaryDto {
+        document: record.document().to_string(),
+        content: content(record.content()),
+        conflicts: record.conflicts().iter().map(conflict).collect(),
+        completeness: completeness(&record.completeness()),
+        last_at: record.last_at().map(crate::domain::Timestamp::unix_millis),
+        unknown: record.unknown().iter().filter_map(unknown).collect(),
+        unreadable: unreadable_items(record),
+    }
+}
+
+/// A page of summaries.
+#[must_use]
+pub fn summaries(page: &Page) -> SummariesDto {
+    SummariesDto {
+        summaries: page.records().iter().map(summary).collect(),
+        next: match page.next() {
+            Next::End => NextDto::End,
+            Next::After(id) => NextDto::After {
+                document: id.to_string(),
+            },
+        },
     }
 }
 

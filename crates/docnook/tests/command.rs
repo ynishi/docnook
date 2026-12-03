@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use docnook::api::{CountsDto, ErrorDto, LevelDto, ReportDto, VerdictDto};
+use docnook::client::{Meta, Upload};
 use support::{ALICE, Canned, READER, TestServer, answer, token_file};
 use tokio::process::Command;
 
@@ -213,11 +214,24 @@ async fn record_list_link_unlink_remove_and_verify() {
         .expect("an id")
         .to_owned();
 
-    let list = run(&url, &setup.alice, &["list"]).await;
+    // `--ids` is what `list` printed before there were lines: the ids, a line each.
+    let list = run(&url, &setup.alice, &["list", "--ids"]).await;
     assert_eq!((list.code, list.text().trim()), (0, id.as_str()));
-    let json = run(&url, &setup.alice, &["list", "--json"]).await;
+    let json = run(&url, &setup.alice, &["list", "--ids", "--json"]).await;
     let shape: serde_json::Value = serde_json::from_slice(&json.out).expect("JSON");
     assert_eq!(shape["documents"][0], id);
+    // Without it, a line a document: id, state, size, media type and file name.
+    let lines = run(&url, &setup.alice, &["list"]).await;
+    assert_eq!(lines.code, 0, "{}", lines.err);
+    assert_eq!(
+        lines.text(),
+        format!("{id}\tstored\t10\tapplication/octet-stream\ta.txt\n")
+    );
+    let summaries = run(&url, &setup.alice, &["list", "--json"]).await;
+    let shape: serde_json::Value = serde_json::from_slice(&summaries.out).expect("JSON");
+    assert_eq!(shape["summaries"][0]["document"], id);
+    assert_eq!(shape["summaries"][0]["content"]["kind"], "stored");
+    assert_eq!(shape["next"], serde_json::json!({"kind": "end"}));
 
     let record = run(&url, &setup.alice, &["record", &id]).await;
     assert_eq!(record.code, 0, "{}", record.err);
@@ -579,4 +593,180 @@ async fn a_token_file_that_others_can_read_is_refused() {
     assert!(!refused.err.contains(ALICE));
     let allowed = run(&url, &setup.alice, &["--allow-insecure-token-file", "list"]).await;
     assert_eq!(allowed.code, 0, "{}", allowed.err);
+}
+
+/// More documents than the most a page holds, so that `list` has to follow `next`.
+#[tokio::test]
+async fn list_follows_every_page_and_joins_them() {
+    let setup = setup().await;
+    let url = setup.server.url();
+    let client = setup.server.client(ALICE);
+    let count = 205;
+    let mut ids = Vec::new();
+    for n in 0..count {
+        let upload = Upload::from_bytes(format!("document {n}").into_bytes(), Meta::default())
+            .await
+            .expect("an upload");
+        ids.push(upload.id().to_string());
+        client.add(upload).await.expect("added");
+    }
+    ids.sort();
+
+    let lines = run(&url, &setup.alice, &["list"]).await;
+    assert_eq!(lines.code, 0, "{}", lines.err);
+    let text = lines.text();
+    let rows: Vec<&str> = text.lines().collect();
+    assert_eq!(rows.len(), count);
+    let listed: Vec<&str> = rows
+        .iter()
+        .map(|row| row.split('\t').next().expect("an id"))
+        .collect();
+    assert_eq!(listed, ids.iter().map(String::as_str).collect::<Vec<_>>());
+    for row in &rows {
+        let columns: Vec<&str> = row.split('\t').collect();
+        assert_eq!(columns.len(), 5, "{row}");
+        assert_eq!(columns[1], "stored", "{row}");
+        assert_eq!(columns[3], "text/plain", "{row}");
+        assert_eq!(columns[4], "-", "{row}");
+    }
+
+    // One answer, whose `next` is the end that was reached.
+    let json = run(&url, &setup.alice, &["list", "--json"]).await;
+    assert_eq!(json.code, 0, "{}", json.err);
+    let shape: serde_json::Value = serde_json::from_slice(&json.out).expect("JSON");
+    assert_eq!(shape["summaries"].as_array().map(Vec::len), Some(count));
+    assert_eq!(shape["next"], serde_json::json!({"kind": "end"}));
+
+    // The ids alone are the one answer the server always gave.
+    let only = run(&url, &setup.alice, &["list", "--ids"]).await;
+    assert_eq!(only.text().lines().collect::<Vec<_>>(), ids);
+}
+
+#[tokio::test]
+async fn a_line_says_what_became_of_the_document() {
+    let setup = setup().await;
+    let url = setup.server.url();
+    let source = file(setup.directory.path(), "gone.txt", b"to be removed").await;
+    let added = run(
+        &url,
+        &setup.alice,
+        &[
+            "add",
+            source.to_str().expect("utf-8"),
+            "--media-type",
+            "text/plain",
+        ],
+    )
+    .await;
+    let id = added
+        .text()
+        .split_whitespace()
+        .next()
+        .expect("an id")
+        .to_owned();
+    run(
+        &url,
+        &setup.alice,
+        &["remove", &id, "--reason", "not needed"],
+    )
+    .await;
+    let lines = run(&url, &setup.alice, &["list"]).await;
+    assert_eq!(
+        lines.text(),
+        format!("{id}\tremoved\t13\ttext/plain\tgone.txt\n")
+    );
+}
+
+fn json_answer(status: &str, body: &[u8]) -> Vec<u8> {
+    answer(
+        status,
+        &[
+            ("Content-Type", "application/json"),
+            ("Content-Length", &body.len().to_string()),
+        ],
+        body,
+    )
+}
+
+/// A server without `/v1/summaries` answers a path it does not have; the command ends with a
+/// sentence that says so and what to check, prints no line, and `--ids` is the way that still
+/// works there.
+#[tokio::test]
+async fn list_against_a_server_without_the_summaries_says_what_is_wrong() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let token = token_file(directory.path(), "throwaway-token-for-canned").await;
+    let not_found = serde_json::to_vec(&ErrorDto {
+        code: "not_found".to_owned(),
+        message: "no such path".to_owned(),
+    })
+    .expect("serialises");
+    let cases = [
+        (
+            "an older server",
+            json_answer("404 Not Found", &not_found),
+            "no such path",
+        ),
+        (
+            "a proxy's page",
+            answer(
+                "404 Not Found",
+                &[("Content-Type", "text/html"), ("Content-Length", "9")],
+                b"not found",
+            ),
+            "status 404",
+        ),
+        (
+            "an answer with no body",
+            answer("404 Not Found", &[("Content-Length", "0")], b""),
+            "status 404",
+        ),
+    ];
+    for (name, canned_answer, says) in cases {
+        let canned = Canned::with(vec![canned_answer]).await;
+        let ran = run(&format!("http://{}", canned.address()), &token, &["list"]).await;
+        assert_eq!(ran.code, 1, "{name}: {}", ran.err);
+        assert!(ran.out.is_empty(), "{name}: {}", ran.text());
+        assert!(ran.err.contains(says), "{name}: {}", ran.err);
+        assert!(ran.err.starts_with("docnook: "), "{name}: {}", ran.err);
+    }
+    // The older server's wording says where to look.
+    let canned = Canned::with(vec![json_answer("404 Not Found", &not_found)]).await;
+    let ran = run(&format!("http://{}", canned.address()), &token, &["list"]).await;
+    assert!(
+        ran.err
+            .contains("check the address and the version of the server"),
+        "{}",
+        ran.err
+    );
+}
+
+#[tokio::test]
+async fn a_next_that_is_not_an_id_ends_the_list_and_prints_none_of_it() {
+    let directory = tempfile::tempdir().expect("a directory");
+    let token = token_file(directory.path(), "throwaway-token-for-canned").await;
+    let id = format!("sha256:{}", "1".repeat(64));
+    let page = serde_json::to_vec(&serde_json::json!({
+        "summaries": [{
+            "document": id,
+            "content": { "kind": "absent" },
+            "conflicts": [],
+            "completeness": "complete",
+            "last_at": null,
+            "unknown": [],
+            "unreadable": []
+        }],
+        "next": { "kind": "after", "document": "not an id" }
+    }))
+    .expect("serialises");
+    for args in [vec!["list"], vec!["list", "--json"]] {
+        let canned = Canned::with(vec![json_answer("200 OK", &page)]).await;
+        let ran = run(&format!("http://{}", canned.address()), &token, &args).await;
+        assert_eq!(ran.code, 1, "{args:?}: {}", ran.err);
+        assert!(ran.out.is_empty(), "{args:?}: {}", ran.text());
+        assert!(
+            ran.err.contains("cannot be read") && ran.err.contains("not an id"),
+            "{args:?}: {}",
+            ran.err
+        );
+    }
 }

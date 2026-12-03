@@ -5,8 +5,9 @@ use std::time::Duration;
 
 use docnook_core::api::{
     AddQueryDto, AddedDto, LinkRequestDto, ListDto, RecordDto, RemoveQueryDto, RemovedDto,
-    ReportDto, UnlinkQueryDto, VerifyRequestDto, from_domain,
+    ReportDto, SummariesDto, SummariesQueryDto, UnlinkQueryDto, VerifyRequestDto, from_domain,
 };
+use docnook_core::app::{PageSize, Start};
 use docnook_core::domain::{DocumentId, Level, Reason, Uri};
 use reqwest::header::{CONTENT_TYPE, RETRY_AFTER};
 use reqwest::redirect::Policy;
@@ -196,6 +197,32 @@ impl Client {
             .base
             .join(&["v1", "documents"])
             .map_err(Failure::Connect)?;
+        self.call(self.http.get(url)).await
+    }
+
+    /// One page of the documents of the space, each with its state, conflicts and
+    /// completeness: `GET /v1/summaries`. A page of up to `size` documents is read from
+    /// `start`, and `next` of the answer says where the following page starts, or that there is
+    /// none. A server that has no such path, because it is older than this client, answers as
+    /// a path it has not: [`Failure::NoRoute`] or, when the answer is not the server's, a
+    /// [`Failure::Unknown`] with the status.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure`].
+    pub async fn summaries(&self, start: &Start, size: PageSize) -> Result<SummariesDto, Failure> {
+        let mut url = self
+            .base
+            .join(&["v1", "summaries"])
+            .map_err(Failure::Connect)?;
+        let query = SummariesQueryDto {
+            after: match start {
+                Start::First => None,
+                Start::After(id) => Some(id.to_string()),
+            },
+            limit: Some(size.get()),
+        };
+        url.query_pairs_mut().extend_pairs(query.pairs());
         self.call(self.http.get(url)).await
     }
 

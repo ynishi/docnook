@@ -173,6 +173,7 @@
 //! | `GET /v1/documents/{id}` | `get` | a token | 200 the bytes |
 //! | `GET /v1/documents/{id}/record` | `record` | a token | 200 `RecordDto` |
 //! | `GET /v1/documents` | `list` | a token | 200 `{"documents": [id, ...]}` |
+//! | `GET /v1/summaries` (query: `after`, `limit`, see [`http::query`]) | `summaries` | a token | 200 `SummariesDto`: a page of up to `limit` documents, each with its state, conflicts and completeness, and `next` (`end`, or `after` with the id to start the next page after) |
 //! | `POST /v1/documents/{id}/links` (body: `{"uri": "..."}`) | `link` | a token | 200 `RecordDto` |
 //! | `DELETE /v1/documents/{id}/links?uri=...` | `unlink` | a token | 200 `RecordDto` |
 //! | `DELETE /v1/documents/{id}?reason=...` | `remove` | a token that may delete | 200 `RemovedDto` |
@@ -181,7 +182,12 @@
 //! The shapes are those of `docnook_core::api`. A get answers with the bytes as the
 //! body, with the media type of the add the record states for them as `Content-Type`,
 //! `X-Content-Type-Options: nosniff`, `ETag: "<id>"` and `Cache-Control: private,
-//! immutable`. The status and the `code` of every answer that is not a success are the
+//! immutable`. A page of summaries is not a snapshot, and its work is not bounded by its
+//! size: every page lists the whole space once and then reads the records of up to
+//! `limit` documents one after another, so its time grows with the size of the space
+//! and with the entries of the documents it shows, under the timeout of a request. A
+//! path that is not in this table, such as `/v1/summaries` of a server older than this
+//! one, is answered 404. The status and the `code` of every answer that is not a success are the
 //! table in [`status`]. A get of a document that is not stored is 404 (never added, or
 //! set aside) or 410 (removed), and in both the body is a `FetchedDto` of kind
 //! `not_stored`, whose `content.kind` is `removed` for the 410: there is no separate
@@ -266,6 +272,11 @@
 //!   (`Upload` and `Stored` are `Bytes`). An add holds twice its size. The memory
 //!   budget bounds what is held, not what is possible: a document larger than the
 //!   budget cannot be read.
+//! - The entries read for a record are not counted against the memory budget, as in every
+//!   use case. A page of summaries keeps up to `limit` records (at most [`PageSize::MAX`](docnook_core::app::PageSize::MAX)) whole while
+//!   it makes the answer, so the memory it uses is not decided by that number alone: it
+//!   grows with the entries of the documents on the page, and documents with many entries
+//!   side by side make a large page.
 //! - Bytes that are longer than the memory budget (a limit lowered after they were
 //!   stored, or corrupt bytes that grew) are not read: a get, a remove or a verify of
 //!   them answers 500 `internal`, and the log says `TooLarge`. No add can bring such

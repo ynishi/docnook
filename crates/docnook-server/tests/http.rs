@@ -167,6 +167,83 @@ async fn every_path_answers_its_success() {
 }
 
 #[tokio::test]
+async fn summaries_come_in_pages_that_say_what_follows() {
+    let (router, _) = plain(Options::default());
+    let documents: [&[u8]; 3] = [b"first", b"second", b"third"];
+    for bytes in documents {
+        add(&router, ALICE, bytes).await;
+    }
+    let mut ids: Vec<String> = documents.iter().map(|bytes| id_of(bytes)).collect();
+    ids.sort();
+
+    let first = send(&router, get_request(READER, "/v1/summaries?limit=2")).await;
+    assert_eq!(first.status, StatusCode::OK, "{first:?}");
+    assert_eq!(first.json()["summaries"].as_array().map(Vec::len), Some(2));
+    assert_eq!(first.json()["summaries"][0]["document"], ids[0].as_str());
+    assert_eq!(first.json()["summaries"][1]["document"], ids[1].as_str());
+    assert_eq!(first.json()["summaries"][0]["content"]["kind"], "stored");
+    assert_eq!(first.json()["summaries"][0]["completeness"], "complete");
+    assert_eq!(
+        first.json()["next"],
+        json!({"kind": "after", "document": ids[1]})
+    );
+
+    let rest = send(
+        &router,
+        get_request(READER, &format!("/v1/summaries?after={}", ids[1])),
+    )
+    .await;
+    assert_eq!(rest.status, StatusCode::OK, "{rest:?}");
+    assert_eq!(rest.json()["summaries"].as_array().map(Vec::len), Some(1));
+    assert_eq!(rest.json()["summaries"][0]["document"], ids[2].as_str());
+    assert_eq!(rest.json()["next"], json!({"kind": "end"}));
+
+    // Another space sees nothing of this one.
+    let other = send(&router, get_request(BOB, "/v1/summaries")).await;
+    assert_eq!(other.status, StatusCode::OK);
+    assert_eq!(other.json()["summaries"], json!([]));
+    assert_eq!(other.json()["next"], json!({"kind": "end"}));
+}
+
+#[tokio::test]
+async fn a_summary_of_a_partial_record_says_so_and_passes_on_what_was_not_read() {
+    let alpha = MemoryLocation::new();
+    // An entry of a kind this version does not know.
+    let bytes = b"a document with a later kind of entry";
+    alpha.append(&added_entry(bytes, 5)).await.expect("seeded");
+    alpha
+        .append(
+            &Entry::new(
+                DocumentId::digest(bytes),
+                Timestamp::from_unix_millis(2),
+                Actor::new("seed").expect("actor"),
+                EntryKind::Unknown {
+                    kind: UnknownKind::new("future").expect("kind"),
+                    payload: b"payload".to_vec(),
+                },
+            )
+            .expect("entry"),
+        )
+        .await
+        .expect("seeded");
+    let (router, _) = over(Options::default(), alpha);
+
+    let summaries = send(&router, get_request(ALICE, "/v1/summaries")).await;
+    let record = send(
+        &router,
+        get_request(ALICE, &format!("{}/record", path_of(bytes))),
+    )
+    .await;
+    assert_eq!(summaries.status, StatusCode::OK, "{summaries:?}");
+    let row = &summaries.json()["summaries"][0];
+    assert_eq!(row["completeness"], "partial");
+    assert_eq!(row["unknown"], record.json()["unknown"]);
+    assert_eq!(row["unreadable"], record.json()["unreadable"]);
+    assert_eq!(row["conflicts"], record.json()["conflicts"]);
+    assert_eq!(row["unknown"].as_array().map(Vec::len), Some(1));
+}
+
+#[tokio::test]
 async fn a_request_that_is_not_authenticated_is_401_whichever_way() {
     let (router, _) = plain(Options::default());
     let mut cases: Vec<axum::http::Request<Body>> = Vec::new();
@@ -188,6 +265,13 @@ async fn a_request_that_is_not_authenticated_is_401_whichever_way() {
     cases.push(request(
         Method::GET,
         "/v1/documents",
+        Some("a-token-that-is-not-in-the-table"),
+        Vec::new(),
+    ));
+    cases.push(request(Method::GET, "/v1/summaries", None, Vec::new()));
+    cases.push(request(
+        Method::GET,
+        "/v1/summaries?limit=many",
         Some("a-token-that-is-not-in-the-table"),
         Vec::new(),
     ));
@@ -445,6 +529,34 @@ async fn a_request_that_is_not_valid_is_400() {
             Vec::new(),
         ),
     ));
+    for (what, uri) in [
+        (
+            "summaries after something that is not an id",
+            "/v1/summaries?after=sha256:abc",
+        ),
+        (
+            "summaries with a limit that is not a number",
+            "/v1/summaries?limit=many",
+        ),
+        ("summaries with a limit of 0", "/v1/summaries?limit=0"),
+        (
+            "summaries with a limit over the most",
+            "/v1/summaries?limit=201",
+        ),
+        (
+            "summaries with a limit given twice",
+            "/v1/summaries?limit=1&limit=2",
+        ),
+        (
+            "summaries with a parameter it does not take",
+            "/v1/summaries?size=1",
+        ),
+    ] {
+        cases.push((
+            what.into(),
+            request(Method::GET, uri, Some(ALICE), Vec::new()),
+        ));
+    }
     cases.push((
         "a verify of a part that is not one".into(),
         post(

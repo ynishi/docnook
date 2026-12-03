@@ -1,0 +1,42 @@
+{
+  "actor": "ynishi",
+  "artifacts": [
+    {
+      "hash": "sha256:5fc0fc2f0eda683974514709a602b6c982b7c60755e2b02ff31cdc5abfb84956",
+      "link": "tests",
+      "name": "crates/docnook-core/tests/library.rs::a_corrupt_document_is_refused_until_it_is_set_aside_and_then_add_and_remove_succeed",
+      "space": "rust-test",
+      "state": "present"
+    }
+  ],
+  "at": 1796291415813,
+  "expires": null,
+  "frame": [
+    {
+      "address": "153cc9de5a7b61c18d6be50b0a03c7593b72f1be",
+      "hash": "sha256:dc258c1fdcd1ff30144c5d1d1abc75b650d5ddda515b865155eba5ca668009e7",
+      "key": {
+        "book": "spec",
+        "form": {
+          "kind": "prefixed",
+          "prefix": "SPEC",
+          "tail": {
+            "kind": "number",
+            "value": "12"
+          }
+        }
+      },
+      "link": "verifies",
+      "target": "01a2f1c0-3b2a-7c41-9d6e-5a8b2c4e7f10"
+    }
+  ],
+  "id": "01a23b4f-d0a8-763c-8cd8-e6d4700efdad",
+  "kind": "decision",
+  "reason": "Read: the change adds the pages of summaries beside what these documents pin. The token still alone decides the space, the actor and the permission to delete; the client still checks what it receives; the pinned tests still show what their documents say, and the tables of 401, 400 and the errors of a place gained the cases of the new path.",
+  "revision": "f642da1351a576c00b9dbbc5eb6e485a8c18421d",
+  "seen": "sha256:4e95de4e95444bbbcbd8fddf8e0e9363c316a864a678efcda01307a4f580b8b3",
+  "seen_address": "0110dc1aa0f127b4de0bfd3ac80f9624e76c127c",
+  "subject": "01a2f1c0-3b9e-7d52-8a17-6b3c9d5f8e21",
+  "v": 1,
+  "verb": "approve"
+}
